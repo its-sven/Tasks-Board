@@ -9,7 +9,7 @@ Small avatar of the assigned person (list rows, cards, board rows)
 <template>
 	<span v-if="person"
 		class="tb-avatar"
-		:title="title">
+		:title="tbHoverOn && $attrs['data-tb-preview'] ? null : title">
 		<NcAvatar :user="person.uid"
 			:display-name="person.displayName"
 			:size="size"
@@ -21,6 +21,7 @@ Small avatar of the assigned person (list rows, cards, board rows)
 </template>
 
 <script>
+import { hoverTitleMixin } from '../hover.js'
 import { tbt } from '../l10n.js'
 
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
@@ -30,6 +31,7 @@ export default {
 	components: {
 		NcAvatar,
 	},
+	mixins: [hoverTitleMixin],
 	props: {
 		/** { uid, displayName } or null */
 		person: {

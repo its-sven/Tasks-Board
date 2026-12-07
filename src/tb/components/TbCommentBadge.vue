@@ -11,7 +11,8 @@ comment with its author in the tooltip. A click opens the comments in the sideba
 	<button v-if="count"
 		type="button"
 		class="tb-comment-badge no-nav"
-		:title="title"
+		data-tb-preview="comments"
+		:title="tbHoverOn ? null : title"
 		:aria-label="title"
 		@click.stop="$emit('open')">
 		<CommentTextOutline :size="16" />
@@ -21,6 +22,7 @@ comment with its author in the tooltip. A click opens the comments in the sideba
 
 <script>
 import { commentAuthor, commentLine, latestComment } from '../comments.js'
+import { hoverTitleMixin } from '../hover.js'
 import { tbt } from '../l10n.js'
 
 import CommentTextOutline from 'vue-material-design-icons/CommentTextOutline.vue'
@@ -30,6 +32,7 @@ export default {
 	components: {
 		CommentTextOutline,
 	},
+	mixins: [hoverTitleMixin],
 	props: {
 		task: {
 			type: Object,

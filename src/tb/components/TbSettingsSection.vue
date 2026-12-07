@@ -37,6 +37,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 		<p class="tb-settings__hint">
 			{{ tbt('They are in the column and the collection "Waiting" until the start date. Switched off, only the waiting tag makes a task wait, and a start date only plans it (for example on the timeline).') }}
 		</p>
+		<NcCheckboxRadioSwitch type="switch"
+			:model-value="prefs.hoverPreview !== false"
+			@update:model-value="set({ hoverPreview: $event })">
+			{{ tbt('Show a preview when pointing at symbols') }}
+		</NcCheckboxRadioSwitch>
+		<p class="tb-settings__hint">
+			{{ tbt('For example the note, the subtasks or the comments of a task. Not on touch screens.') }}
+		</p>
 
 		<NcButton variant="tertiary" class="tb-settings__shortcuts" @click="showShortcuts">
 			<template #icon>

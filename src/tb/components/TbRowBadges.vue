@@ -11,7 +11,8 @@ assigned person.
 <template>
 	<span v-if="showCount && count.total"
 		class="tb-subcount"
-		:title="tbt('{done} of {total} subtasks done', count)">
+		data-tb-preview="subtasks"
+		:title="tbHoverOn ? null : tbt('{done} of {total} subtasks done', count)">
 		<FileTreeOutline :size="16" />
 		{{ count.done }}/{{ count.total }}
 	</span>
@@ -19,10 +20,11 @@ assigned person.
 	<TbCommentBadge :task="task" @open="showComments" />
 	<TbFollowUpBadge :task="task" class="no-nav" />
 	<TbDependencyBadge :task="task" />
-	<TbAvatar :person="task._tbAssignee" class="tb-row-avatar" />
+	<TbAvatar :person="task._tbAssignee" class="tb-row-avatar" data-tb-preview="assignee" />
 </template>
 
 <script>
+import { hoverTitleMixin } from '../hover.js'
 import { tbt } from '../l10n.js'
 import { subtaskCount } from '../progress.js'
 import { openComments } from '../route.js'
@@ -44,6 +46,7 @@ export default {
 		TbFailedBadge,
 		TbFollowUpBadge,
 	},
+	mixins: [hoverTitleMixin],
 	props: {
 		task: {
 			type: Object,

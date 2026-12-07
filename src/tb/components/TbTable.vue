@@ -96,6 +96,7 @@ person and due date can be changed directly in the cell.
 								:aria-label="tbt('Assigned to') + ': ' + (assignee(task)?.displayName || tbt('Not assigned'))"
 								@click.stop="openMenu('assignee', task, $event)">
 								<TbAvatar v-if="assignee(task)"
+									data-tb-preview="assignee"
 									:person="assignee(task)"
 									:size="24"
 									:show-name="true" />
@@ -114,6 +115,7 @@ person and due date can be changed directly in the cell.
 								@click.stop="pendingWait = task">
 								<span v-if="followUpText(task)"
 									class="tb-table__date tb-table__date--waiting"
+									data-tb-preview="followUp"
 									:class="{ 'tb-table__date--overdue': isFollowUp(task) }">
 									<BellAlertOutline v-if="isFollowUp(task)" :size="14" />
 									<TimerSandEmpty v-else :size="14" />
@@ -128,7 +130,9 @@ person and due date can be changed directly in the cell.
 								:disabled="isReadOnly(task)"
 								:aria-label="tbt('Due') + ': ' + (formatDate(task.dueMoment) || '–')"
 								@click.stop="openMenu('due', task, $event)">
-								<span class="tb-table__date" :class="{ 'tb-table__date--overdue': isOverdue(task) }">
+								<span class="tb-table__date"
+									:class="{ 'tb-table__date--overdue': isOverdue(task) }"
+									:data-tb-preview="task.due ? 'dates' : null">
 									{{ formatDate(task.dueMoment) || '–' }}
 								</span>
 							</button>
@@ -173,15 +177,24 @@ person and due date can be changed directly in the cell.
 								<span v-if="task.tags.length > 3" class="tb-table__muted">+{{ task.tags.length - 3 }}</span>
 							</span>
 							<!-- Progress -->
-							<span v-else-if="column.key === 'progress'" class="tb-table__progress">
+							<span v-else-if="column.key === 'progress'" class="tb-table__progress" data-tb-preview="progress">
 								<span class="tb-table__bar"><span :style="{ width: (task.completed ? 100 : task.complete) + '%' }" /></span>
 								<span class="tb-table__muted">{{ task.completed ? 100 : task.complete }} %</span>
 							</span>
 							<!-- Overview -->
 							<span v-else-if="column.key === 'overview'" class="tb-table__overview">
-								<NoteTextOutline v-if="task.note" :size="16" :title="tbt('Has notes')" />
-								<BellOutline v-if="task.alarms && task.alarms.length" :size="16" :title="tbt('Has reminders')" />
-								<span v-if="subtaskCount(task).total" class="tb-table__subcount" :title="tbt('Subtasks done')">
+								<NoteTextOutline v-if="task.note"
+									:size="16"
+									data-tb-preview="notes"
+									:title="tbHoverOn ? null : tbt('Has notes')" />
+								<BellOutline v-if="task.alarms && task.alarms.length"
+									:size="16"
+									data-tb-preview="alarms"
+									:title="tbHoverOn ? null : tbt('Has reminders')" />
+								<span v-if="subtaskCount(task).total"
+									class="tb-table__subcount"
+									data-tb-preview="subtasks"
+									:title="tbHoverOn ? null : tbt('Subtasks done')">
 									<CheckboxMarkedOutline :size="16" />
 									{{ subtaskCount(task).done }}/{{ subtaskCount(task).total }}
 								</span>
@@ -230,6 +243,7 @@ import { parentTask } from '../board.js'
 import { boardColumn, followUpDate, followUpState, isFollowUpDue } from '../waiting.js'
 import { dueChoices, isOverdue, shortDate } from '../dates.js'
 import { openPathKeys, tableSubtaskFilter } from '../fold.js'
+import { hoverTitleMixin } from '../hover.js'
 import { tbt } from '../l10n.js'
 import { priorityChoices, priorityClass, priorityGroup, priorityName } from '../priority.js'
 import { subtaskCount } from '../progress.js'
@@ -290,7 +304,7 @@ export default {
 		TbTitleField,
 		TimerSandEmpty,
 	},
-	mixins: [viewMixin, scrollerHeightMixin(16)],
+	mixins: [viewMixin, scrollerHeightMixin(16), hoverTitleMixin],
 	data() {
 		return {
 			menu: null,

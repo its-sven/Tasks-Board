@@ -91,17 +91,25 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					<span class="calendar__name">{{ task.calendar.displayName }}</span>
 				</div>
 				<SortVariant v-if="hasHiddenSubtasks" :size="20" :title="t('tasks', 'Task has hidden subtasks')" />
-				<CalendarClock v-if="!overdue(task.startMoment) && task.start" :size="20" :title="startDateString(task)" />
+				<!-- Tasks Board: data-tb-preview and no title where the preview shows the content (TbHoverCard) -->
+				<CalendarClock v-if="!overdue(task.startMoment) && task.start"
+					:size="20"
+					data-tb-preview="dates"
+					:title="tbHoverOn ? null : startDateString(task)" />
 				<Repeat v-if="task.isRecurring" :size="20" :title="t('tasks', 'Task is recurring')" />
 				<Pin v-if="task.pinned" :size="20" :title="t('tasks', 'Task is pinned')" />
 				<TextBoxOutline v-if="task.note!=''"
 					:size="20"
-					:title="t('tasks', 'Task has a note')"
+					data-tb-preview="notes"
+					:title="tbHoverOn ? null : t('tasks', 'Task has a note')"
 					@click="openAppSidebarTab($event, 'app-sidebar-tab-notes')"
 					@dblclick.stop="openAppSidebarTab($event, 'app-sidebar-tab-notes', true)" />
 				<!-- Tasks Board: closed subtasks, follow-up due, dependencies, assigned person -->
 				<TbRowBadges :task="task" :show-count="!showSubtasks && filteredSubtasks.length > 0" />
-				<div v-if="task.due || task.completed" :class="{'date--overdue': overdue(task.dueMoment) && !task.completed}" class="date">
+				<div v-if="task.due || task.completed"
+					:class="{'date--overdue': overdue(task.dueMoment) && !task.completed}"
+					class="date"
+					data-tb-preview="dates">
 					<span class="date__short" :class="{ 'date__short--completed': task.completed }">{{ dueDateShort }}</span>
 					<span class="date__long" :class="{ 'date__long--date-only': task.allDay && !task.completed, 'date__long--completed': task.completed }">{{ dueDateLong }}</span>
 				</div>
@@ -109,9 +117,13 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					type="circular"
 					:value="task.complete"
 					:aria-label="t('tasks', '{complete} % completed', {complete: task.complete})"
-					:title="t('tasks', '{complete} % completed', {complete: task.complete})"
+					:title="tbHoverOn ? null : t('tasks', '{complete} % completed', {complete: task.complete})"
+					data-tb-preview="progress"
 					:color="task.calendar.color" />
-				<Bell v-if="task.alarms.length > 0" :size="20" :title="n('tasks', 'Task has one reminder', 'Task has {n} reminders', task.alarms.length, { n: task.alarms.length })" />
+				<Bell v-if="task.alarms.length > 0"
+					:size="20"
+					data-tb-preview="alarms"
+					:title="tbHoverOn ? null : n('tasks', 'Task has one reminder', 'Task has {n} reminders', task.alarms.length, { n: task.alarms.length })" />
 				<NcActions v-if="task.deleteCountdown === null" class="reactive no-nav" menu-align="right">
 					<NcActionButton v-if="!task.calendar.readOnly"
 						:close-after-click="true"
@@ -233,6 +245,7 @@ import TaskDragContainer from './TaskDragContainer.vue'
 import TbRowBadges from '../tb/components/TbRowBadges.vue'
 import TbSubtaskToggle from '../tb/components/TbSubtaskToggle.vue'
 import TbTitleField from '../tb/components/TbTitleField.vue'
+import { hoverTitleMixin } from '../tb/hover.js'
 import { tbt } from '../tb/l10n.js'
 import { offsetAtPoint } from '../tb/title.js'
 import { isWaitingTagName } from '../tb/waiting.js'
@@ -303,7 +316,8 @@ export default {
 		Star,
 		Undo,
 	},
-	mixins: [openNewTask],
+	// Tasks Board: tbHoverOn (preview when pointing at symbols)
+	mixins: [openNewTask, hoverTitleMixin],
 	props: {
 		task: {
 			type: Object,

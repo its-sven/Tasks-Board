@@ -13,14 +13,16 @@ Red when the dates do not fit a dependency. The status does not change.
 		class="tb-dep-badge"
 		:class="{ 'tb-dep-badge--conflict': conflicts.length > 0 }"
 		role="img"
+		data-tb-preview="deps"
 		:aria-label="title"
-		:title="title">
+		:title="tbHoverOn ? null : title">
 		<LinkVariant :size="16" />
 	</span>
 </template>
 
 <script>
 import { DEPENDS_ON, linkConflict, linkTypeLabel } from '../dependencies.js'
+import { hoverTitleMixin } from '../hover.js'
 import { tbt } from '../l10n.js'
 
 import LinkVariant from 'vue-material-design-icons/LinkVariant.vue'
@@ -30,6 +32,7 @@ export default {
 	components: {
 		LinkVariant,
 	},
+	mixins: [hoverTitleMixin],
 	props: {
 		task: {
 			type: Object,

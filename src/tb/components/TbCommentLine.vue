@@ -8,7 +8,10 @@ The newest comment of a task on one line (board cards): author, beginning of
 the text and how long ago. The whole comment is in the tooltip.
 -->
 <template>
-	<p v-if="latest" class="tb-comment-line" :title="title">
+	<p v-if="latest"
+		class="tb-comment-line"
+		data-tb-preview="comments"
+		:title="tbHoverOn ? null : title">
 		<CommentTextOutline :size="14" class="tb-comment-line__icon" />
 		<span class="tb-comment-line__text">
 			<strong v-if="author">{{ author }}:</strong>
@@ -20,6 +23,7 @@ the text and how long ago. The whole comment is in the tooltip.
 
 <script>
 import { commentAuthor, commentLine, latestComment } from '../comments.js'
+import { hoverTitleMixin } from '../hover.js'
 import { tbt } from '../l10n.js'
 import { nowMixin } from '../now.js'
 
@@ -32,7 +36,7 @@ export default {
 	components: {
 		CommentTextOutline,
 	},
-	mixins: [nowMixin],
+	mixins: [nowMixin, hoverTitleMixin],
 	props: {
 		task: {
 			type: Object,

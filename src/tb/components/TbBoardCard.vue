@@ -33,6 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				:title="tbt('Priority {priority}', { priority: task.priority })">P{{ task.priority }}</span>
 			<TbAvatar v-if="showAssignee"
 				class="tb-card__assignee"
+				data-tb-preview="assignee"
 				:person="task._tbAssignee"
 				:size="22" />
 		</div>
@@ -55,7 +56,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				:class="{ 'tb-chip--waiting': isWaitingTag(tag) }">{{ tag }}</span>
 		</div>
 
-		<p v-if="excerpt" class="tb-card__excerpt" :title="excerpt">
+		<p v-if="excerpt"
+			class="tb-card__excerpt"
+			data-tb-preview="notes"
+			:title="tbHoverOn ? null : excerpt">
 			{{ excerpt }}
 		</p>
 
@@ -67,14 +71,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<span v-if="followUp"
 				class="tb-card__meta-item"
 				:class="{ 'tb-card__meta-item--alert': followUp.alert }"
-				:title="followUp.text">
+				data-tb-preview="followUp"
+				:title="tbHoverOn ? null : followUp.text">
 				<CalendarClock :size="16" />
 				{{ followUp.short }}
 			</span>
 			<span v-if="dueString"
 				class="tb-card__meta-item"
 				:class="{ 'tb-card__meta-item--alert': overdue }"
-				:title="dueString">
+				data-tb-preview="dates"
+				:title="tbHoverOn ? null : dueString">
 				<CalendarEnd :size="16" />
 				{{ dueShort }}
 			</span>
@@ -83,7 +89,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				class="tb-card__meta-item tb-card__subtoggle"
 				:class="{ 'tb-card__subtoggle--open': expanded }"
 				:aria-expanded="expanded ? 'true' : 'false'"
-				:title="(expanded ? tbt('Hide subtasks') : tbt('Show subtasks')) + ' · ' + tbt('{done} of {total} subtasks done', subtaskCount)"
+				:aria-label="(expanded ? tbt('Hide subtasks') : tbt('Show subtasks')) + ' · ' + tbt('{done} of {total} subtasks done', subtaskCount)"
+				data-tb-preview="subtasks"
+				:title="tbHoverOn ? null : (expanded ? tbt('Hide subtasks') : tbt('Show subtasks')) + ' · ' + tbt('{done} of {total} subtasks done', subtaskCount)"
 				@click.stop="toggleExpanded"
 				@keydown.enter.stop>
 				<ChevronRight :size="16" class="tb-card__chevron" />
@@ -92,7 +100,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			</button>
 			<span v-if="showProgress"
 				class="tb-card__meta-item"
-				:title="tbt('{percent} % completed', { percent: task.complete })">
+				data-tb-preview="progress"
+				:title="tbHoverOn ? null : tbt('{percent} % completed', { percent: task.complete })">
 				<NcProgressBar type="circular"
 					:value="task.complete"
 					:size="16" />
@@ -100,7 +109,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			</span>
 			<span v-if="checklist.total"
 				class="tb-card__meta-item"
-				:title="tbt('{done} of {total} checklist items done', checklist)">
+				data-tb-preview="checklist"
+				:title="tbHoverOn ? null : tbt('{done} of {total} checklist items done', checklist)">
 				<FormatListChecks :size="16" />
 				{{ checklist.done }}/{{ checklist.total }}
 			</span>
@@ -141,6 +151,7 @@ import { tbt } from '../l10n.js'
 import { nowMixin } from '../now.js'
 import { priorityClass, priorityGroup } from '../priority.js'
 import { subtaskCount } from '../progress.js'
+import { hoverTitleMixin } from '../hover.js'
 import { countTaskItems, noteExcerpt } from '../markdown.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { isFailed } from '../status.js'
@@ -178,7 +189,7 @@ export default {
 		SubdirectoryArrowRight,
 		TaskCheckbox,
 	},
-	mixins: [nowMixin],
+	mixins: [nowMixin, hoverTitleMixin],
 	props: {
 		task: {
 			type: Object,

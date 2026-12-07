@@ -30,11 +30,14 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		<RouterView name="AppSidebar" />
 		<!-- Tasks Board: keyboard shortcuts -->
 		<TbShortcuts />
+		<!-- Tasks Board: preview when pointing at symbols -->
+		<TbHoverCard />
 	</NcContent>
 </template>
 
 <script>
 import AppNavigation from './views/AppNavigation.vue'
+import TbHoverCard from './tb/components/TbHoverCard.vue'
 import TbShortcuts from './tb/components/TbShortcuts.vue'
 import { startLiveSync } from './tb/live.js'
 import client from './services/cdav.js'
@@ -53,6 +56,7 @@ export default {
 		AppNavigation,
 		NcAppContent,
 		NcContent,
+		TbHoverCard,
 		TbShortcuts,
 	},
 	inject: ['$OCA'],
