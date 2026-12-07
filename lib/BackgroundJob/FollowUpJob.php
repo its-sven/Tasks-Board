@@ -6,19 +6,19 @@
 
 namespace OCA\TasksBoard\BackgroundJob;
 
-use OCA\TasksBoard\Service\AssignmentService;
+use OCA\TasksBoard\Service\ReminderService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
 use Psr\Log\LoggerInterface;
 
 /**
  * Hourly: reminds of follow-ups and tasks that are due today.
- * Each task is notified once per date.
+ * Each task is notified once per date (see ReminderService).
  */
 class FollowUpJob extends TimedJob {
 	public function __construct(
 		ITimeFactory $time,
-		private AssignmentService $assignments,
+		private ReminderService $reminders,
 		private LoggerInterface $logger,
 	) {
 		parent::__construct($time);
@@ -27,13 +27,28 @@ class FollowUpJob extends TimedJob {
 	}
 
 	protected function run($argument): void {
+		if (!$this->reminders->isEnabled()) {
+			return;
+		}
+		$start = microtime(true);
 		try {
-			$sent = $this->assignments->notifyDueFollowUps();
-			if ($sent > 0) {
-				$this->logger->info('Sent ' . $sent . ' reminders', ['app' => 'tasks_board']);
-			}
+			$stats = $this->reminders->run();
 		} catch (\Throwable $e) {
 			$this->logger->error('Reminders failed: ' . $e->getMessage(), ['app' => 'tasks_board', 'exception' => $e]);
+			return;
+		}
+		$message = sprintf(
+			'Reminders: %d tasks checked, %d read, %d skipped, %d sent in %.1f s',
+			$stats['tasks'],
+			$stats['read'],
+			$stats['skipped'],
+			$stats['sent'],
+			microtime(true) - $start,
+		);
+		if ($stats['sent'] > 0) {
+			$this->logger->info($message, ['app' => 'tasks_board']);
+		} else {
+			$this->logger->debug($message, ['app' => 'tasks_board']);
 		}
 	}
 }

@@ -1,0 +1,447 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2026 Sven Würth
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\TasksBoard\Service;
+
+use OCA\TasksBoard\AppInfo\Application;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IAppConfig;
+use OCP\ICacheFactory;
+use OCP\IConfig;
+use OCP\IDBConnection;
+use OCP\Notification\IManager as INotificationManager;
+use Psr\Log\LoggerInterface;
+use Sabre\VObject\Reader;
+
+/**
+ * Reminders for today (hourly job):
+ *
+ * - followup: tasks with the waiting tag whose follow-up date is today (the
+ *             follow-up reminder, without it the start date as before 1.4.0)
+ * - due:      open tasks whose due date is today
+ *
+ * The notification goes to the assigned person, otherwise to the owner of the
+ * list, at the earliest at 6 o'clock in the time zone of that person. Each task
+ * is notified once per date. Template lists are skipped.
+ *
+ * What a task holds for reminders (ReminderInfo) is kept in the distributed
+ * cache per calendar object and ETag, so a task is only read again when it
+ * changed. Each task gets its own time limit: if reading or notifying one task
+ * hangs, PHP stops the run, and the shutdown handler logs the task and skips it
+ * until it changes, so the other tasks still get their reminders.
+ *
+ * App settings (occ config:app:set tasks_board <key> --value=…):
+ * - reminders:              "no" turns the reminders off
+ * - reminders_task_seconds: CPU time limit per task (default 60)
+ */
+class ReminderService {
+	/** Version of the cached info, raise when ReminderInfo changes */
+	private const CACHE_VERSION = 1;
+	private const CACHE_TTL = 7 * 24 * 3600;
+	/** Calendar objects per query */
+	private const BLOCK = 500;
+	/** Tasks whose data is read per query */
+	private const READ_CHUNK = 50;
+
+	/** @var array|null The task being read or notified (for the shutdown handler) */
+	private ?array $current = null;
+	/** @var array<string, string> Sent reminders: mark => date */
+	private array $marks = [];
+	/** @var array<int, string> Skipped tasks: calendar object id => ETag */
+	private array $skip = [];
+	/** @var string The sent marks as last saved */
+	private string $savedMarks = '';
+	private bool $shutdownRegistered = false;
+
+	public function __construct(
+		private IDBConnection $db,
+		private IConfig $config,
+		private IAppConfig $appConfig,
+		private ICacheFactory $cacheFactory,
+		private INotificationManager $notificationManager,
+		private AssignmentService $assignments,
+		private LoggerInterface $logger,
+	) {
+	}
+
+	/**
+	 * Whether the reminders are on (app setting "reminders", default yes)
+	 *
+	 * @return bool
+	 */
+	public function isEnabled(): bool {
+		return $this->config->getAppValue(Application::APP_ID, 'reminders', 'yes') !== 'no';
+	}
+
+	/**
+	 * Sends today's reminders
+	 *
+	 * @return array{tasks: int, read: int, skipped: int, sent: int} Counts of this run
+	 */
+	public function run(): array {
+		$this->savedMarks = $this->appConfig->getValueString(Application::APP_ID, 'followup_sent', '{}', lazy: true);
+		$this->marks = $this->loadJson('followup_sent');
+		$this->skip = $this->loadJson('reminders_skip');
+		$skipCount = count($this->skip);
+		$waitingTag = WaitingTag::get($this->config);
+		$tagKey = md5(mb_strtolower($waitingTag));
+		$cache = $this->cacheFactory->createDistributed(Application::APP_ID . '-reminders');
+		$taskSeconds = max(1, (int)$this->config->getAppValue(Application::APP_ID, 'reminders_task_seconds', '60'));
+		$canLimit = function_exists('set_time_limit') && !str_contains((string)ini_get('disable_functions'), 'set_time_limit');
+		$previousLimit = (int)ini_get('max_execution_time');
+		$this->registerShutdown();
+
+		$memo = ['member' => [], 'template' => [], 'zone' => [], 'wants' => []];
+		$stats = ['tasks' => 0, 'read' => 0, 'skipped' => 0, 'sent' => 0];
+		$seenSkipped = [];
+		$after = 0;
+		try {
+			do {
+				// Work between the tasks of a block counts towards the limit as well
+				if ($canLimit) {
+					@set_time_limit($taskSeconds);
+				}
+				$rows = $this->fetchBlock($after);
+				$ready = [];
+				$missing = [];
+				foreach ($rows as $row) {
+					$id = (int)$row['id'];
+					$after = $id;
+					if (!str_starts_with((string)$row['principaluri'], 'principals/users/')) {
+						continue;
+					}
+					$stats['tasks']++;
+					$etag = (string)$row['etag'];
+					if (isset($this->skip[$id])) {
+						$seenSkipped[$id] = true;
+						if ($this->skip[$id] === $etag) {
+							$stats['skipped']++;
+							continue;
+						}
+						// The task changed: try it again
+						unset($this->skip[$id]);
+					}
+					$info = $cache->get('t' . $id);
+					if (is_array($info) && ($info['v'] ?? 0) === self::CACHE_VERSION && ($info['etag'] ?? null) === $etag && ($info['tag'] ?? null) === $tagKey) {
+						$ready[] = [$row, $info];
+					} else {
+						$missing[$id] = $row;
+					}
+				}
+
+				// Read the tasks that are new or changed since the last run (a few at a time,
+				// tasks can be large with attachments)
+				foreach (array_chunk(array_keys($missing), self::READ_CHUNK) as $ids) {
+					foreach ($this->fetchData($ids) as $id => $data) {
+						$row = $missing[$id];
+						$this->begin($row, 'read', $canLimit, $taskSeconds);
+						$info = ['v' => self::CACHE_VERSION, 'etag' => (string)$row['etag'], 'tag' => $tagKey] + ReminderInfo::fromData($data, $waitingTag);
+						$this->current = null;
+						$cache->set('t' . $id, $info, self::CACHE_TTL);
+						$stats['read']++;
+						$ready[] = [$row, $info];
+					}
+				}
+
+				foreach ($ready as [$row, $info]) {
+					try {
+						$stats['sent'] += $this->remind($row, $info, $memo, $canLimit, $taskSeconds);
+					} catch (\Throwable $e) {
+						$this->current = null;
+						$this->logger->warning('Reminder for task ' . $row['uri'] . ' in list ' . $row['calendaruri'] . ' failed: ' . $e->getMessage(), ['app' => Application::APP_ID, 'exception' => $e]);
+					}
+				}
+			} while (count($rows) === self::BLOCK);
+
+			// Forget skipped tasks that no longer exist
+			$this->skip = array_intersect_key($this->skip, $seenSkipped);
+		} finally {
+			$this->current = null;
+			if ($canLimit) {
+				@set_time_limit($previousLimit);
+			}
+			$this->save($skipCount);
+		}
+		return $stats;
+	}
+
+	/**
+	 * Handler for the end of the PHP process: if a task was being read or
+	 * notified, the process died there (time limit, memory). The task is logged
+	 * and skipped until it changes.
+	 *
+	 * @internal Registered by run()
+	 */
+	public function onShutdown(): void {
+		$task = $this->current;
+		if ($task === null) {
+			return;
+		}
+		$this->current = null;
+		$error = error_get_last();
+		$this->skip[$task['id']] = $task['etag'];
+		try {
+			$this->save(-1);
+		} catch (\Throwable $e) {
+			// Logged below anyway
+		}
+		$this->logger->error(sprintf(
+			'Reminders stopped while %s task %s in list %s of %s (%s). The task is skipped until it changes.',
+			$task['step'] === 'read' ? 'reading' : 'notifying',
+			$task['uri'],
+			$task['calendarUri'],
+			$task['owner'],
+			$error !== null ? $error['message'] . ' at ' . $error['file'] . ':' . $error['line'] : 'process ended',
+		), ['app' => Application::APP_ID]);
+	}
+
+	/**
+	 * Sends the reminders of one task that are due today
+	 *
+	 * @param array $row Calendar object row (see fetchBlock())
+	 * @param array $info As returned by ReminderInfo
+	 * @param array $memo Per-run cache of members, template lists, time zones and preferences
+	 * @return int Number of notifications sent
+	 */
+	private function remind(array $row, array $info, array &$memo, bool $canLimit, int $taskSeconds): int {
+		if (empty($info['open']) || (($info['due'] ?? null) === null && ($info['followUp'] ?? null) === null)) {
+			return 0;
+		}
+		$principal = (string)$row['principaluri'];
+		$calendar = [
+			'id' => (int)$row['calendarid'],
+			'owner' => substr($principal, strlen('principals/users/')),
+			'uri' => (string)$row['calendaruri'],
+			'displayName' => (string)$row['displayname'],
+		];
+		$recipient = $calendar['owner'];
+		$assignee = isset($info['assignee']) && is_string($info['assignee']) && $info['assignee'] !== '' ? $info['assignee'] : null;
+		if ($assignee !== null) {
+			$key = $calendar['id'] . '|' . $assignee;
+			$memo['member'][$key] ??= $this->assignments->isMember($calendar, $assignee);
+			if ($memo['member'][$key]) {
+				$recipient = $assignee;
+			}
+		}
+		$key = $calendar['id'] . '|' . $recipient;
+		$memo['template'][$key] ??= $this->isTemplateList($calendar, $recipient);
+		if ($memo['template'][$key]) {
+			return 0;
+		}
+
+		// Dates in the time zone of the recipient, not before 6 o'clock
+		if (!isset($memo['zone'][$recipient])) {
+			$timezone = $this->config->getUserValue($recipient, 'core', 'timezone', date_default_timezone_get());
+			try {
+				$zone = new \DateTimeZone($timezone !== '' ? $timezone : 'UTC');
+			} catch (\Throwable $e) {
+				$zone = new \DateTimeZone('UTC');
+			}
+			$memo['zone'][$recipient] = $zone;
+		}
+		$zone = $memo['zone'][$recipient];
+		$now = new \DateTimeImmutable('now', $zone);
+		if ((int)$now->format('G') < 6) {
+			return 0;
+		}
+		$today = $now->format('Y-m-d');
+		$taskUid = (string)($info['uid'] ?? '');
+
+		$reminders = [];
+		if (($info['followUp'] ?? null) !== null) {
+			$reminders[] = ['followup', $calendar['id'] . ':' . $taskUid, ReminderInfo::localDate($info['followUp'], $zone), 'notifyFollowUp'];
+		}
+		if (($info['due'] ?? null) !== null) {
+			$reminders[] = ['due', 'due:' . $calendar['id'] . ':' . $taskUid, ReminderInfo::localDate($info['due'], $zone), 'notifyDue'];
+		}
+		$sent = 0;
+		foreach ($reminders as [$type, $mark, $date, $pref]) {
+			if ($date !== $today || ($this->marks[$mark] ?? '') === $date) {
+				continue;
+			}
+			$key = $recipient . '|' . $pref;
+			$memo['wants'][$key] ??= $this->assignments->wantsNotification($recipient, $pref);
+			if (!$memo['wants'][$key]) {
+				continue;
+			}
+			$this->begin($row, 'notify', $canLimit, $taskSeconds);
+			$notification = $this->notificationManager->createNotification();
+			$notification->setApp(Application::APP_ID)
+				->setUser($recipient)
+				->setDateTime(new \DateTime())
+				->setObject($type, $this->assignments->objectId($calendar, $taskUid))
+				->setSubject($type, [
+					'summary' => mb_substr($this->readSummary((int)$row['id']), 0, 200),
+					'owner' => $calendar['owner'],
+					'calendarUri' => $calendar['uri'],
+					'calendarName' => mb_substr($calendar['displayName'], 0, 100),
+					'objectUri' => (string)$row['uri'],
+					'date' => $date,
+				]);
+			$this->notificationManager->notify($notification);
+			$this->current = null;
+			$this->marks[$mark] = $date;
+			$sent++;
+		}
+		return $sent;
+	}
+
+	/**
+	 * Marks a task as being processed and restarts its time limit
+	 */
+	private function begin(array $row, string $step, bool $canLimit, int $taskSeconds): void {
+		$principal = (string)$row['principaluri'];
+		$this->current = [
+			'id' => (int)$row['id'],
+			'etag' => (string)$row['etag'],
+			'uri' => (string)$row['uri'],
+			'calendarUri' => (string)$row['calendaruri'],
+			'owner' => substr($principal, strlen('principals/users/')),
+			'step' => $step,
+		];
+		if ($canLimit) {
+			@set_time_limit($taskSeconds);
+		}
+	}
+
+	/**
+	 * Calendar objects (tasks of user calendars, without their data) after an id
+	 *
+	 * @param int $after Last id of the previous block
+	 * @return array[]
+	 */
+	private function fetchBlock(int $after): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('co.id', 'co.etag', 'co.uri', 'co.calendarid', 'c.principaluri', 'c.uri AS calendaruri', 'c.displayname')
+			->from('calendarobjects', 'co')
+			->innerJoin('co', 'calendars', 'c', $qb->expr()->eq('c.id', 'co.calendarid'))
+			->where($qb->expr()->gt('co.id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('co.componenttype', $qb->createNamedParameter('VTODO')))
+			->andWhere($qb->expr()->eq('co.calendartype', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->isNull('co.deleted_at'))
+			->andWhere($qb->expr()->isNull('c.deleted_at'))
+			->orderBy('co.id')
+			->setMaxResults(self::BLOCK);
+		$result = $qb->executeQuery();
+		$rows = $result->fetchAll();
+		$result->closeCursor();
+		return $rows;
+	}
+
+	/**
+	 * iCalendar data of calendar objects
+	 *
+	 * @param int[] $ids Calendar object ids
+	 * @return array<int, string> id => data
+	 */
+	private function fetchData(array $ids): array {
+		if ($ids === []) {
+			return [];
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id', 'calendardata')
+			->from('calendarobjects')
+			->where($qb->expr()->in('id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)));
+		$result = $qb->executeQuery();
+		$data = [];
+		while ($row = $result->fetch()) {
+			$value = $row['calendardata'];
+			// PostgreSQL returns blobs as streams
+			$data[(int)$row['id']] = is_resource($value) ? (string)stream_get_contents($value) : (string)$value;
+		}
+		$result->closeCursor();
+		// In the order of the ids
+		$ordered = [];
+		foreach ($ids as $id) {
+			if (isset($data[$id])) {
+				$ordered[$id] = $data[$id];
+			}
+		}
+		return $ordered;
+	}
+
+	/**
+	 * The title of a task for the notification
+	 *
+	 * @param int $id Calendar object id
+	 * @return string
+	 */
+	private function readSummary(int $id): string {
+		$data = $this->fetchData([$id])[$id] ?? '';
+		try {
+			$vtodo = Reader::read($data)->VTODO ?? null;
+		} catch (\Throwable $e) {
+			return '';
+		}
+		return isset($vtodo->SUMMARY) ? (string)$vtodo->SUMMARY : '';
+	}
+
+	/**
+	 * Whether a list is the template list of its owner or of the recipient.
+	 * Without a setting the list named "Vorlagen" (or "Templates") is the template list.
+	 *
+	 * @param array $calendar The list
+	 * @param string $recipient The recipient of the notification
+	 * @return bool
+	 */
+	private function isTemplateList(array $calendar, string $recipient): bool {
+		$checks = [[$calendar['owner'], $calendar['uri']]];
+		if ($recipient !== $calendar['owner']) {
+			$checks[] = [$recipient, $calendar['uri'] . '_shared_by_' . $calendar['owner']];
+		}
+		foreach ($checks as [$userId, $calendarId]) {
+			$prefs = json_decode((string)$this->config->getUserValue($userId, Application::APP_ID, 'various_tbPrefs', '{}'), true);
+			$templateId = is_array($prefs) ? (string)($prefs['templateCalendarId'] ?? '') : '';
+			if ($templateId !== '') {
+				if ($templateId === $calendarId) {
+					return true;
+				}
+			} elseif (in_array(mb_strtolower(trim($calendar['displayName'])), ['vorlagen', 'templates'], true)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Registers the shutdown handler once per process
+	 */
+	private function registerShutdown(): void {
+		if (!$this->shutdownRegistered) {
+			register_shutdown_function([$this, 'onShutdown']);
+			$this->shutdownRegistered = true;
+		}
+	}
+
+	/**
+	 * Reads an app setting holding a JSON object (lazy: only loaded when needed)
+	 */
+	private function loadJson(string $key): array {
+		$value = json_decode($this->appConfig->getValueString(Application::APP_ID, $key, '{}', lazy: true), true);
+		return is_array($value) ? $value : [];
+	}
+
+	/**
+	 * Saves the sent marks (only today's and yesterday's) and the skipped tasks
+	 *
+	 * @param int $skipCount Number of skipped tasks when the run started (-1: always save)
+	 */
+	private function save(int $skipCount): void {
+		$this->marks = ReminderInfo::pruneMarks($this->marks, (new \DateTimeImmutable('-2 days'))->format('Y-m-d'));
+		$marks = json_encode($this->marks === [] ? new \stdClass() : $this->marks);
+		if ($marks !== $this->savedMarks) {
+			$this->appConfig->setValueString(Application::APP_ID, 'followup_sent', $marks, lazy: true);
+			$this->savedMarks = $marks;
+		}
+		if ($this->skip === []) {
+			if ($skipCount !== 0) {
+				$this->appConfig->deleteKey(Application::APP_ID, 'reminders_skip');
+			}
+		} else {
+			$this->appConfig->setValueString(Application::APP_ID, 'reminders_skip', json_encode($this->skip), lazy: true);
+		}
+	}
+}

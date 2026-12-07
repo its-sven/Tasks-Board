@@ -1,3 +1,13 @@
+## 1.6.3 - 2026-12-07
+
+### Fixed
+- The hourly reminder job could hang with full CPU load and block the other Nextcloud background jobs; only the first reminder of the day was sent ([#1](https://github.com/its-sven/Tasks-Board/issues/1)). Each task now has a time limit (60 seconds). A task that takes longer stops the run, is named in the log ("Reminders stopped while reading task …") and is skipped until it changes, so the other tasks still get their reminders
+
+### Changed
+- The reminder job reads a task only when it changed since the last run and keeps its dates and assigned person in the Nextcloud cache (for example Redis). Whether the assigned person has access to a shared list is checked for that person instead of listing all members of the groups it is shared with
+- Reminders can be turned off with `occ config:app:set tasks_board reminders --value=no`, the time limit per task is `reminders_task_seconds`
+- The list of sent reminders only keeps the last two days and is loaded only when it is needed
+
 ## 1.6.2 - 2026-11-24
 
 ### Added
