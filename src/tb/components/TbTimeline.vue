@@ -886,8 +886,7 @@ export default {
 			}
 			if (!row.editable) {
 				// Only shown: a click opens the task
-				this.pendingOpen = row.task
-				window.addEventListener('pointerup', this.openPending, { once: true })
+				this.waitForClick(row.task, event)
 				return
 			}
 			event.preventDefault()
@@ -948,8 +947,7 @@ export default {
 				return
 			}
 			if (!row.followUpEditable) {
-				this.pendingOpen = row.task
-				window.addEventListener('pointerup', this.openPending, { once: true })
+				this.waitForClick(row.task, event)
 				return
 			}
 			event.preventDefault()
@@ -1120,10 +1118,23 @@ export default {
 				showError(tbt('Could not change the dependency.'))
 			}
 		},
-		openPending() {
-			if (this.pendingOpen) {
-				this.openTask(this.pendingOpen)
-				this.pendingOpen = null
+		/**
+		 * A bar or bell that cannot be moved: releasing the pointer where it was
+		 * pressed opens the task, not after moving it (e.g. selecting or scrolling)
+		 *
+		 * @param {object} task The task
+		 * @param {PointerEvent} event The pointerdown event
+		 */
+		waitForClick(task, event) {
+			this.stopDrag()
+			this.pendingOpen = { task, x: event.clientX, y: event.clientY }
+			window.addEventListener('pointerup', this.openPending, { once: true })
+		},
+		openPending(event) {
+			const pending = this.pendingOpen
+			this.pendingOpen = null
+			if (pending && Math.abs(event.clientX - pending.x) <= 3 && Math.abs(event.clientY - pending.y) <= 3) {
+				this.openTask(pending.task)
 			}
 		},
 		onDragMove(event) {
@@ -1151,10 +1162,12 @@ export default {
 			window.removeEventListener('pointermove', this.onLinkMove)
 			window.removeEventListener('pointerup', this.onLinkEnd)
 			window.removeEventListener('keydown', this.onDragKey)
+			window.removeEventListener('pointerup', this.openPending)
 			this.drag = null
 			this.draw = null
 			this.bell = null
 			this.link = null
+			this.pendingOpen = null
 		},
 		async onDragEnd() {
 			const drag = this.drag

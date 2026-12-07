@@ -8,6 +8,7 @@ namespace OCA\TasksBoard\Controller;
 
 use OCA\TasksBoard\Service\AssignmentService;
 use OCA\TasksBoard\Service\TagList;
+use OCA\TasksBoard\Service\TbSettingsPatch;
 use OCA\TasksBoard\Service\WaitingTag;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -17,7 +18,8 @@ use OCP\IConfig;
 use OCP\IRequest;
 
 /**
- * API for the assignment of tasks, the fixed tag list and the waiting tag
+ * API for the assignment of tasks, the settings of a user, the fixed tag list
+ * and the waiting tag
  */
 class BoardController extends Controller {
 	public function __construct(
@@ -61,6 +63,32 @@ class BoardController extends Controller {
 			return new JSONResponse(['status' => 'error', 'message' => 'not logged in'], Http::STATUS_UNAUTHORIZED);
 		}
 		return new JSONResponse(['status' => 'success', 'data' => $this->assignments->notify($this->userId, $type, $calendarId, $taskUri)]);
+	}
+
+	/**
+	 * Changes some preferences or view settings of the current user. The change is
+	 * merged into what is stored (see TbSettingsPatch), the result goes back.
+	 *
+	 * @param string $type tbPrefs or tbViews
+	 * @param mixed $patch The changed values as a JSON object
+	 */
+	#[NoAdminRequired]
+	public function patchSetting(string $type, $patch = '{}'): JSONResponse {
+		if ($this->userId === null) {
+			return new JSONResponse(['status' => 'error', 'message' => 'not logged in'], Http::STATUS_UNAUTHORIZED);
+		}
+		$depth = TbSettingsPatch::DEPTHS[$type] ?? 0;
+		if ($depth === 0 || !is_string($patch)) {
+			return new JSONResponse(['status' => 'error', 'message' => 'unknown setting or change'], Http::STATUS_BAD_REQUEST);
+		}
+		$key = 'various_' . $type;
+		$stored = (string)$this->config->getUserValue($this->userId, $this->appName, $key, '{}');
+		$merged = TbSettingsPatch::merge($stored, $patch, $depth);
+		if ($merged === null) {
+			return new JSONResponse(['status' => 'error', 'message' => 'the change must be a JSON object'], Http::STATUS_BAD_REQUEST);
+		}
+		$this->config->setUserValue($this->userId, $this->appName, $key, $merged);
+		return new JSONResponse(['status' => 'success', 'data' => ['value' => $merged]]);
 	}
 
 	/**

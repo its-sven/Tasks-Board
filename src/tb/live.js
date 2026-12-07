@@ -314,6 +314,7 @@ export class LiveSync {
 		this.pending = new Map()
 		this.running = null
 		this.again = false
+		this.wakeAgain = false
 		this.lastRun = 0
 		this.timer = null
 		this.channel = null
@@ -391,18 +392,21 @@ export class LiveSync {
 	 */
 	async sync({ force = false, wake = false } = {}) {
 		if (this.running) {
+			// One more round after this one, with the lists without a sync token if asked now
 			this.again = true
+			this.wakeAgain = this.wakeAgain || wake
 			return this.running
 		}
 		if (!force && Date.now() - this.lastRun < MIN_GAP) {
 			return
 		}
 		this.running = (async () => {
+			let wakeRound = wake
 			do {
 				this.again = false
 				this.lastRun = Date.now()
 				// Only the lists whose sync token changed (one request per calendar home)
-				const calendars = await this.changedCalendars([...this.store.state.calendars.calendars], { wake })
+				const calendars = await this.changedCalendars([...this.store.state.calendars.calendars], { wake: wakeRound })
 				// A few lists at the same time
 				const queue = [...calendars]
 				const worker = async () => {
@@ -416,6 +420,8 @@ export class LiveSync {
 					}
 				}
 				await Promise.all(Array.from({ length: PARALLEL }, worker))
+				wakeRound = this.wakeAgain
+				this.wakeAgain = false
 			} while (this.again)
 		})()
 		try {
@@ -598,12 +604,14 @@ export class LiveSync {
 
 		for (let i = 0; i < plan.fetch.length; i += MULTIGET_CHUNK) {
 			const hrefs = plan.fetch.slice(i, i + MULTIGET_CHUNK)
+			// Tasks saved here while the request runs are newer than its answer
+			const etags = new Map(Object.values(calendar.tasks).map(task => [task.key, task.dav?.etag]))
 			const items = await calendar.dav.calendarMultiget(hrefs)
 			for (const item of items) {
 				if (!item?.data) {
 					continue
 				}
-				const left = this.applyItem(calendar, item)
+				const left = this.applyItem(calendar, item, etags)
 				if (left) {
 					leftOut.add(item.url)
 				}
@@ -621,9 +629,10 @@ export class LiveSync {
 	 *
 	 * @param {object} calendar The list
 	 * @param {object} item The calendar object (VObject) from the server
-	 * @return {boolean} Whether the task was left out for now (being edited)
+	 * @param {Map|null} etags ETags of the tasks when the request started (task.key => etag)
+	 * @return {boolean} Whether the task was left out for now (being edited, or saved while the request ran)
 	 */
-	applyItem(calendar, item) {
+	applyItem(calendar, item, etags = null) {
 		const { store } = this
 		let fresh
 		try {
@@ -639,6 +648,10 @@ export class LiveSync {
 				return false
 			}
 			if (isBusy(existing)) {
+				return true
+			}
+			// Saved here after the request started: the answer is older, fetch it again next round
+			if (etags?.has(existing.key) && etags.get(existing.key) !== existing.dav?.etag) {
 				return true
 			}
 			// The task object is replaced instead of changed in place: the store keeps

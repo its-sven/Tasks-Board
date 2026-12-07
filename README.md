@@ -123,6 +123,7 @@ The follow-up and due-today reminders are sent by a background job (hourly). Mak
 
 * `php occ config:app:set tasks_board reminders --value=no` turns the reminders off (`config:app:delete tasks_board reminders` turns them on again).
 * `php occ config:app:set tasks_board reminders_task_seconds --value=120` changes the time limit per task.
+* `php occ config:app:set tasks_board reminders_run_seconds --value=1200` changes the time a run may take in total (default 600 seconds). When the time is up, the next run goes on from the task it got to.
 
 ## FAQ
 

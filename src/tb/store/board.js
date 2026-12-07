@@ -7,7 +7,7 @@ import Task from '../../models/task.js'
 import client from '../../services/cdav.js'
 import Requests from '../../services/requests.js'
 import { Calendar } from '../../store/calendars.js'
-import { parseViews, patchViews, viewFor } from '../board.js'
+import { parseViews, patchViews, settingPatchJson, viewFor, viewsPatch } from '../board.js'
 import { hasFollowUpAlarm, hasWaitingTag, isWaitingTagName, setFutureStartWaits, startsInFuture, waitingTag, waitsForStart, writeFollowUpAlarm } from '../waiting.js'
 import { linkIndex, linkProblem, pushPlan, writeLinks } from '../dependencies.js'
 import { hiddenListsAfter, isListHidden, setHiddenLists } from '../hidden.js'
@@ -311,15 +311,29 @@ const mutations = {
 	},
 }
 
+/** Number of the last change sent per setting: only the answer to that one is taken */
+const settingRequests = {}
+
 /**
- * Saves a user setting of Tasks Board
+ * Saves a change of the preferences or view settings. The server merges it into
+ * what is stored, so two open windows do not overwrite each other's settings,
+ * and sends the result back.
  *
- * @param {string} type The setting
- * @param {object} value The value (stored as JSON)
+ * @param {object} context The store context
+ * @param {string} type tbPrefs or tbViews
+ * @param {object} patch The changed values (undefined removes a value)
+ * @param {Function} parse Reads the merged setting
+ * @return {Promise}
  */
-async function saveSetting(type, value) {
+async function saveSettingPatch(context, type, patch, parse) {
+	const request = (settingRequests[type] || 0) + 1
+	settingRequests[type] = request
 	try {
-		await Requests.post(generateUrl('apps/' + appName + '/api/v1/settings/{type}', { type }), { value: JSON.stringify(value) })
+		const response = await Requests.post(generateUrl('apps/' + appName + '/api/v1/board/settings/{type}', { type }), { patch: settingPatchJson(patch) })
+		const value = response?.data?.data?.value
+		if (typeof value === 'string' && settingRequests[type] === request) {
+			context.commit('setSetting', { type, value: parse(value) })
+		}
 	} catch (error) {
 		console.error('Could not save the setting ' + type, error)
 	}
@@ -732,7 +746,7 @@ const actions = {
 	async setTbView(context, { key, patch }) {
 		const views = patchViews(context.getters.tbViews, key, patch)
 		context.commit('setSetting', { type: 'tbViews', value: views })
-		await saveSetting('tbViews', views)
+		await saveSettingPatch(context, 'tbViews', viewsPatch(key, patch), parseViews)
 	},
 
 	/**
@@ -867,7 +881,7 @@ const actions = {
 	async setTbPrefs(context, patch) {
 		const prefs = { ...context.getters.tbPrefs, ...patch }
 		context.commit('setSetting', { type: 'tbPrefs', value: prefs })
-		await saveSetting('tbPrefs', prefs)
+		await saveSettingPatch(context, 'tbPrefs', patch, parsePrefs)
 	},
 
 	/**

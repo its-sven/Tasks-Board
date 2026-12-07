@@ -38,14 +38,15 @@ class FollowUpJob extends TimedJob {
 			return;
 		}
 		$message = sprintf(
-			'Reminders: %d tasks checked, %d read, %d skipped, %d sent in %.1f s',
+			'Reminders: %d tasks checked, %d read, %d skipped, %d sent in %.1f s%s',
 			$stats['tasks'],
 			$stats['read'],
 			$stats['skipped'],
 			$stats['sent'],
 			microtime(true) - $start,
+			!empty($stats['stopped']) ? ' (time is up, the next run goes on from there)' : '',
 		);
-		if ($stats['sent'] > 0) {
+		if ($stats['sent'] > 0 || !empty($stats['stopped'])) {
 			$this->logger->info($message, ['app' => 'tasks_board']);
 		} else {
 			$this->logger->debug($message, ['app' => 'tasks_board']);

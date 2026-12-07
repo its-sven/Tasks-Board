@@ -405,6 +405,7 @@ const translations = {
 		'{count} other entries (e.g. events) ignored': '{count} andere Einträge (z. B. Termine) übergangen',
 		'Import:': 'Import:',
 		'The file could not be read. Is it an iCalendar file (.ics)?': 'Die Datei konnte nicht gelesen werden. Ist es eine iCalendar-Datei (.ics)?',
+		'Could not import the tasks.': 'Die Aufgaben konnten nicht importiert werden.',
 	},
 }
 translations.de_DE = translations.de

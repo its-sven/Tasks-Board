@@ -448,6 +448,26 @@ export function viewFor(views, key) {
 }
 
 /**
+ * A change of the view settings by key, as the server merges it:
+ * the mode for all lists and collections, the rest for the key
+ *
+ * @param {string} key The key of the current list or collection
+ * @param {object} patch The changed settings (mode is stored globally)
+ * @return {object} The changed settings by key
+ */
+export function viewsPatch(key, patch) {
+	const { mode, ...rest } = patch
+	const change = {}
+	if (mode) {
+		change[GLOBAL_VIEW_KEY] = { mode }
+	}
+	if (key && Object.keys(rest).length) {
+		change[key] = rest
+	}
+	return change
+}
+
+/**
  * Applies a change of the view settings
  *
  * @param {object} views All stored view settings
@@ -456,13 +476,20 @@ export function viewFor(views, key) {
  * @return {object} The new view settings
  */
 export function patchViews(views, key, patch) {
-	const { mode, ...rest } = patch
 	const changed = { ...views }
-	if (mode) {
-		changed[GLOBAL_VIEW_KEY] = { ...(changed[GLOBAL_VIEW_KEY] || {}), mode }
-	}
-	if (key && Object.keys(rest).length) {
-		changed[key] = { ...(changed[key] || {}), ...rest }
+	for (const [changedKey, values] of Object.entries(viewsPatch(key, patch))) {
+		changed[changedKey] = { ...(changed[changedKey] || {}), ...values }
 	}
 	return changed
+}
+
+/**
+ * A change of the preferences or view settings as JSON for the server:
+ * removed values (undefined) are sent as null, the server removes them too
+ *
+ * @param {object} patch The changed values
+ * @return {string} The JSON
+ */
+export function settingPatchJson(patch) {
+	return JSON.stringify(patch, (key, value) => value === undefined ? null : value)
 }

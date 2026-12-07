@@ -184,4 +184,38 @@ describe('live updates', () => {
 		expect(deck.dav.calendarMultiget).toHaveBeenCalledWith([home + 'app-generated--deck--board-2/card-3.ics'])
 		expect(sync.tokens.has(deck.id)).toBe(false)
 	})
+
+	it('does not put back an older answer over a task saved while the request ran', () => {
+		const calendar = { id: 'work', tasks: {} }
+		const ics = (summary) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Test//EN', 'BEGIN:VTODO', 'UID:a', 'DTSTAMP:20261201T080000Z', 'SUMMARY:' + summary, 'END:VTODO', 'END:VCALENDAR', ''].join('\r\n')
+		const saved = { uid: 'a', key: 'a~work', deleteCountdown: null, dav: { url: '/remote.php/dav/calendars/admin/work/a.ics', etag: '"e2"' } }
+		calendar.tasks.a = saved
+		const store = { state: { calendars: { calendars: [calendar] } }, commit: vi.fn() }
+		const sync = new LiveSync(store)
+		const item = { url: saved.dav.url, etag: '"e1"', data: ics('old') }
+		// The task had "e1" when the request started and was saved since
+		expect(sync.applyItem(calendar, item, new Map([['a~work', '"e1"']]))).toBe(true)
+		expect(store.commit).not.toHaveBeenCalled()
+		// Changed by someone else, not here: it is taken
+		expect(sync.applyItem(calendar, item, new Map([['a~work', '"e2"']]))).toBe(false)
+		expect(store.commit).toHaveBeenCalled()
+	})
+
+	it('compares the lists without a sync token in the next round when asked while a round runs', async () => {
+		const sync = new LiveSync({ state: { calendars: { calendars: [] } } })
+		const rounds = []
+		let release
+		sync.changedCalendars = vi.fn(async (calendars, { wake }) => {
+			rounds.push(wake)
+			if (rounds.length === 1) {
+				await new Promise(resolve => { release = resolve })
+			}
+			return []
+		})
+		const first = sync.sync({ force: true })
+		sync.sync({ wake: true })
+		release()
+		await first
+		expect(rounds).toEqual([false, true])
+	})
 })

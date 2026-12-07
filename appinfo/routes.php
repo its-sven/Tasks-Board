@@ -58,6 +58,8 @@ return [
 		// Tasks Board: assignment of tasks
 		['name' => 'board#assignees',				'url' => '/api/v1/board/assignees/{calendarId}',					'verb' => 'GET', 'requirements' => ['calendarId' => '.+']],
 		['name' => 'board#notify',				'url' => '/api/v1/board/notify',									'verb' => 'POST'],
+		// Tasks Board: preferences and view settings, merged on the server
+		['name' => 'board#patchSetting',			'url' => '/api/v1/board/settings/{type}',							'verb' => 'POST'],
 		// Tasks Board: fixed tag list and waiting tag (saving: administrators only)
 		['name' => 'board#setTagList',			'url' => '/api/v1/board/taglist',									'verb' => 'POST'],
 		['name' => 'board#setWaitingTag',		'url' => '/api/v1/board/waitingtag',								'verb' => 'POST'],

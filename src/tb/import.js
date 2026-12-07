@@ -150,19 +150,29 @@ export function pickAndImport(store, calendar, { showSuccess, showError, tbt }) 
 	input.type = 'file'
 	input.accept = '.ics,.ical,.ifb,.icalendar,text/calendar'
 	input.style.display = 'none'
+	// Closing the file dialog without a file: nothing stays behind in the page
+	input.addEventListener('cancel', () => input.remove())
 	input.addEventListener('change', async () => {
 		const file = input.files?.[0]
 		input.remove()
 		if (!file) {
 			return
 		}
+		let text
+		try {
+			text = await file.text()
+			splitTasks(text)
+		} catch (error) {
+			console.error('Tasks Board: the file is not an iCalendar file', error)
+			showError(tbt('The file could not be read. Is it an iCalendar file (.ics)?'))
+			return
+		}
 		let result
 		try {
-			const text = await file.text()
 			result = await store.dispatch('tbImportTasks', { calendar, text })
 		} catch (error) {
 			console.error('Tasks Board: import failed', error)
-			showError(tbt('The file could not be read. Is it an iCalendar file (.ics)?'))
+			showError(tbt('Could not import the tasks.'))
 			return
 		}
 		const message = importMessage(result, tbt)

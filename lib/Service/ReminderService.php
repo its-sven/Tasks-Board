@@ -33,9 +33,14 @@ use Sabre\VObject\Reader;
  * hangs, PHP stops the run, and the shutdown handler logs the task and skips it
  * until it changes, so the other tasks still get their reminders.
  *
+ * A run stops after a total time. The next run goes on from the task it got to
+ * (app value reminders_cursor) and then from the first task up to there, so on
+ * large instances every task still comes round, just an hour later.
+ *
  * App settings (occ config:app:set tasks_board <key> --value=…):
  * - reminders:              "no" turns the reminders off
  * - reminders_task_seconds: CPU time limit per task (default 60)
+ * - reminders_run_seconds:  time a run may take in total (default 600)
  */
 class ReminderService {
 	/** Version of the cached info, raise when ReminderInfo changes */
@@ -45,6 +50,8 @@ class ReminderService {
 	private const BLOCK = 500;
 	/** Tasks whose data is read per query */
 	private const READ_CHUNK = 50;
+	/** Time a run may take in total (seconds), the job runs hourly */
+	private const RUN_SECONDS = 600;
 
 	/** @var array|null The task being read or notified (for the shutdown handler) */
 	private ?array $current = null;
@@ -54,6 +61,10 @@ class ReminderService {
 	private array $skip = [];
 	/** @var string The sent marks as last saved */
 	private string $savedMarks = '';
+	/** @var int Id of the last task done in the current round (0: the next run starts from the beginning) */
+	private int $cursor = 0;
+	/** @var int The cursor as last saved */
+	private int $savedCursor = 0;
 	private bool $shutdownRegistered = false;
 
 	public function __construct(
@@ -93,9 +104,21 @@ class ReminderService {
 	}
 
 	/**
+	 * Where a run goes: from the cursor to the last task, then from the first
+	 * task up to the cursor
+	 *
+	 * @param int $cursor Id of the last task done in the current round (0: none)
+	 * @return array<int, array{0: int, 1: int|null}> Passes of [after id, up to id or null]
+	 */
+	public static function passes(int $cursor): array {
+		return $cursor > 0 ? [[$cursor, null], [0, $cursor]] : [[0, null]];
+	}
+
+	/**
 	 * Sends today's reminders
 	 *
-	 * @return array{tasks: int, read: int, skipped: int, sent: int} Counts of this run
+	 * @return array{tasks: int, read: int, skipped: int, sent: int, stopped: bool} Counts of this run,
+	 *                                                                             stopped: the time was up
 	 */
 	public function run(): array {
 		$this->savedMarks = $this->appConfig->getValueString(Application::APP_ID, 'followup_sent', '{}', lazy: true);
@@ -108,72 +131,92 @@ class ReminderService {
 		$taskSeconds = max(1, (int)$this->config->getAppValue(Application::APP_ID, 'reminders_task_seconds', '60'));
 		$canLimit = function_exists('set_time_limit') && !str_contains((string)ini_get('disable_functions'), 'set_time_limit');
 		$previousLimit = (int)ini_get('max_execution_time');
+		$deadline = microtime(true) + max(1, (int)$this->config->getAppValue(Application::APP_ID, 'reminders_run_seconds', (string)self::RUN_SECONDS));
+		$this->savedCursor = max(0, (int)$this->appConfig->getValueString(Application::APP_ID, 'reminders_cursor', '0', lazy: true));
+		$this->cursor = $this->savedCursor;
 		$this->registerShutdown();
 
 		$memo = ['member' => [], 'template' => [], 'zone' => [], 'wants' => []];
-		$stats = ['tasks' => 0, 'read' => 0, 'skipped' => 0, 'sent' => 0];
+		$stats = ['tasks' => 0, 'read' => 0, 'skipped' => 0, 'sent' => 0, 'stopped' => false];
 		$seenSkipped = [];
-		$after = 0;
 		try {
-			do {
-				// Work between the tasks of a block counts towards the limit as well
-				if ($canLimit) {
-					@set_time_limit($taskSeconds);
-				}
-				$rows = $this->fetchBlock($after);
-				$ready = [];
-				$missing = [];
-				foreach ($rows as $row) {
-					$id = (int)$row['id'];
-					$after = $id;
-					if (!str_starts_with((string)$row['principaluri'], 'principals/users/')) {
-						continue;
+			foreach (self::passes($this->cursor) as [$after, $upTo]) {
+				do {
+					if (microtime(true) >= $deadline) {
+						$stats['stopped'] = true;
+						break 2;
 					}
-					$stats['tasks']++;
-					$etag = (string)$row['etag'];
-					if (isset($this->skip[$id])) {
-						$seenSkipped[$id] = true;
-						if ($this->skip[$id] === $etag) {
-							$stats['skipped']++;
+					// Work between the tasks of a block counts towards the limit as well
+					if ($canLimit) {
+						@set_time_limit($taskSeconds);
+					}
+					$rows = $this->fetchBlock($after, $upTo);
+					$ready = [];
+					$missing = [];
+					foreach ($rows as $row) {
+						$id = (int)$row['id'];
+						$after = $id;
+						if (!str_starts_with((string)$row['principaluri'], 'principals/users/')) {
 							continue;
 						}
-						// The task changed: try it again
-						unset($this->skip[$id]);
+						$stats['tasks']++;
+						$etag = (string)$row['etag'];
+						if (isset($this->skip[$id])) {
+							$seenSkipped[$id] = true;
+							if ($this->skip[$id] === $etag) {
+								$stats['skipped']++;
+								continue;
+							}
+							// The task changed: try it again
+							unset($this->skip[$id]);
+						}
+						$info = $cache->get('t' . $id);
+						if (is_array($info) && ($info['v'] ?? 0) === self::CACHE_VERSION && ($info['etag'] ?? null) === $etag && ($info['tag'] ?? null) === $tagKey) {
+							$ready[] = [$row, $info];
+						} else {
+							$missing[$id] = $row;
+						}
 					}
-					$info = $cache->get('t' . $id);
-					if (is_array($info) && ($info['v'] ?? 0) === self::CACHE_VERSION && ($info['etag'] ?? null) === $etag && ($info['tag'] ?? null) === $tagKey) {
-						$ready[] = [$row, $info];
-					} else {
-						$missing[$id] = $row;
-					}
-				}
 
-				// Read the tasks that are new or changed since the last run (a few at a time,
-				// tasks can be large with attachments)
-				foreach (array_chunk(array_keys($missing), self::READ_CHUNK) as $ids) {
-					foreach ($this->fetchData($ids) as $id => $data) {
-						$row = $missing[$id];
-						$this->begin($row, 'read', $canLimit, $taskSeconds);
-						$info = ['v' => self::CACHE_VERSION, 'etag' => (string)$row['etag'], 'tag' => $tagKey] + ReminderInfo::fromData($data, $waitingTag);
-						$this->current = null;
-						$cache->set('t' . $id, $info, self::CACHE_TTL);
-						$stats['read']++;
-						$ready[] = [$row, $info];
+					// Read the tasks that are new or changed since the last run (a few at a time,
+					// tasks can be large with attachments)
+					foreach (array_chunk(array_keys($missing), self::READ_CHUNK) as $ids) {
+						foreach ($this->fetchData($ids) as $id => $data) {
+							$row = $missing[$id];
+							$this->begin($row, 'read', $canLimit, $taskSeconds);
+							$info = ['v' => self::CACHE_VERSION, 'etag' => (string)$row['etag'], 'tag' => $tagKey] + ReminderInfo::fromData($data, $waitingTag);
+							$this->current = null;
+							$cache->set('t' . $id, $info, self::CACHE_TTL);
+							$stats['read']++;
+							$ready[] = [$row, $info];
+						}
 					}
-				}
 
-				foreach ($ready as [$row, $info]) {
-					try {
-						$stats['sent'] += $this->remind($row, $info, $memo, $canLimit, $taskSeconds);
-					} catch (\Throwable $e) {
-						$this->current = null;
-						$this->logger->warning('Reminder for task ' . $row['uri'] . ' in list ' . $row['calendaruri'] . ' failed: ' . $e->getMessage(), ['app' => Application::APP_ID, 'exception' => $e]);
+					// In the order of the ids, so the cursor says which tasks are done
+					usort($ready, fn (array $a, array $b): int => (int)$a[0]['id'] <=> (int)$b[0]['id']);
+					foreach ($ready as [$row, $info]) {
+						if (microtime(true) >= $deadline) {
+							$stats['stopped'] = true;
+							break 3;
+						}
+						try {
+							$stats['sent'] += $this->remind($row, $info, $memo, $canLimit, $taskSeconds);
+						} catch (\Throwable $e) {
+							$this->current = null;
+							$this->logger->warning('Reminder for task ' . $row['uri'] . ' in list ' . $row['calendaruri'] . ' failed: ' . $e->getMessage(), ['app' => Application::APP_ID, 'exception' => $e]);
+						}
+						$this->cursor = (int)$row['id'];
 					}
-				}
-			} while (count($rows) === self::BLOCK);
+					$this->cursor = $after;
+				} while (count($rows) === self::BLOCK);
+			}
 
-			// Forget skipped tasks that no longer exist
-			$this->skip = array_intersect_key($this->skip, $seenSkipped);
+			if (!$stats['stopped']) {
+				// The round is complete: the next run starts from the beginning, and
+				// skipped tasks that no longer exist are forgotten
+				$this->cursor = 0;
+				$this->skip = array_intersect_key($this->skip, $seenSkipped);
+			}
 		} finally {
 			$this->current = null;
 			if ($canLimit) {
@@ -327,9 +370,10 @@ class ReminderService {
 	 * Calendar objects (tasks of user calendars, without their data) after an id
 	 *
 	 * @param int $after Last id of the previous block
+	 * @param int|null $upTo Last id to fetch, null for all
 	 * @return array[]
 	 */
-	private function fetchBlock(int $after): array {
+	private function fetchBlock(int $after, ?int $upTo = null): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('co.id', 'co.etag', 'co.uri', 'co.calendarid', 'c.principaluri', 'c.uri AS calendaruri', 'c.displayname')
 			->from('calendarobjects', 'co')
@@ -341,6 +385,9 @@ class ReminderService {
 			->andWhere($qb->expr()->isNull('c.deleted_at'))
 			->orderBy('co.id')
 			->setMaxResults(self::BLOCK);
+		if ($upTo !== null) {
+			$qb->andWhere($qb->expr()->lte('co.id', $qb->createNamedParameter($upTo, IQueryBuilder::PARAM_INT)));
+		}
 		$result = $qb->executeQuery();
 		$rows = $result->fetchAll();
 		$result->closeCursor();
@@ -440,7 +487,8 @@ class ReminderService {
 	}
 
 	/**
-	 * Saves the sent marks (only today's and yesterday's) and the skipped tasks
+	 * Saves the sent marks (only today's and yesterday's), the skipped tasks and
+	 * where the run got to
 	 *
 	 * @param int $skipCount Number of skipped tasks when the run started (-1: always save)
 	 */
@@ -457,6 +505,14 @@ class ReminderService {
 			}
 		} else {
 			$this->appConfig->setValueString(Application::APP_ID, 'reminders_skip', json_encode($this->skip), lazy: true);
+		}
+		if ($this->cursor !== $this->savedCursor) {
+			if ($this->cursor === 0) {
+				$this->appConfig->deleteKey(Application::APP_ID, 'reminders_cursor');
+			} else {
+				$this->appConfig->setValueString(Application::APP_ID, 'reminders_cursor', (string)$this->cursor, lazy: true);
+			}
+			$this->savedCursor = $this->cursor;
 		}
 	}
 }

@@ -90,8 +90,8 @@ const getters = {
 }
 
 const mutations = {
-	setTbAssignees(state, { calendarId, people, loading = false }) {
-		state.assignees = { ...state.assignees, [calendarId]: { people, loading } }
+	setTbAssignees(state, { calendarId, people, loading = false, failed = false }) {
+		state.assignees = { ...state.assignees, [calendarId]: { people, loading, failed } }
 	},
 
 	/**
@@ -121,7 +121,8 @@ const actions = {
 	 */
 	async loadTbAssignees(context, { calendar, force = false }) {
 		const cached = context.state.assignees[calendar.id]
-		if (cached && !force) {
+		// After an error the list is loaded again the next time
+		if (cached && !force && !cached.failed) {
 			return cached.people
 		}
 		context.commit('setTbAssignees', { calendarId: calendar.id, people: cached?.people || [], loading: true })
@@ -132,8 +133,8 @@ const actions = {
 			return people
 		} catch (error) {
 			console.error('Could not load the persons of list ' + calendar.id, error)
-			context.commit('setTbAssignees', { calendarId: calendar.id, people: [] })
-			return []
+			context.commit('setTbAssignees', { calendarId: calendar.id, people: cached?.people || [], failed: true })
+			return cached?.people || []
 		}
 	},
 
