@@ -56,6 +56,18 @@ export function parsePrefs(value) {
 }
 
 /**
+ * Done and all direct subtasks, as list, board, table and progress count them:
+ * cancelled subtasks don't count at all.
+ *
+ * @param {object} parent The main task
+ * @return {{done: number, total: number}}
+ */
+export function subtaskCount(parent) {
+	const active = Object.values(parent.subTasks || {}).filter(task => task.status !== 'CANCELLED')
+	return { done: active.filter(task => task.completed).length, total: active.length }
+}
+
+/**
  * Progress of a main task from its direct subtasks.
  * Cancelled subtasks don't count. If all are done the result is 99 %:
  * the main task stays open until somebody checks it off.
@@ -64,15 +76,14 @@ export function parsePrefs(value) {
  * @return {number|null} Percent, or null if there are no active subtasks
  */
 export function computeProgress(parent) {
-	const active = Object.values(parent.subTasks || {}).filter(task => task.status !== 'CANCELLED')
-	if (!active.length) {
+	const { done, total } = subtaskCount(parent)
+	if (!total) {
 		return null
 	}
-	const done = active.filter(task => task.completed).length
-	if (done === active.length) {
+	if (done === total) {
 		return 99
 	}
-	return Math.round(done / active.length * 100)
+	return Math.round(done / total * 100)
 }
 
 /**

@@ -49,6 +49,25 @@ class ReminderInfo {
 	}
 
 	/**
+	 * Whether the iCalendar data holds a completed or cancelled task
+	 *
+	 * @param string $data iCalendar data of the calendar object
+	 * @return bool
+	 */
+	public static function isClosed(string $data): bool {
+		// Cheap pre-filter before parsing: an open task has neither word
+		if (stripos($data, 'COMPLETED') === false && stripos($data, 'CANCELLED') === false) {
+			return false;
+		}
+		try {
+			$vtodo = Reader::read($data)->VTODO ?? null;
+		} catch (\Throwable $e) {
+			return false;
+		}
+		return $vtodo instanceof Component && !self::isOpen($vtodo);
+	}
+
+	/**
 	 * Reads the reminder data of a parsed task
 	 *
 	 * @param Component $vtodo The task

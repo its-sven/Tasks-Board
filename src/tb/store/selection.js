@@ -150,7 +150,7 @@ const actions = {
 	 * @param {object} data Destructuring object
 	 * @param {string} data.action complete, reopen, column, assign, addTag, removeTag, priority, due, move
 	 * @param {*} data.value The value for the action
-	 * @return {Promise<number>} Number of changed tasks
+	 * @return {Promise<{changed: number, failed: number, total: number}>} Changed and failed tasks, of all writable ones
 	 */
 	async tbBulk(context, { action, value = null }) {
 		let tasks = context.getters.tbSelectedTasks.filter(task => !isTaskReadOnly(task))
@@ -158,70 +158,77 @@ const actions = {
 			tasks = withoutSelectedChildren(tasks).filter(task => task.calendar.id !== value?.id)
 		}
 		let changed = 0
+		let failed = 0
 		for (const task of tasks) {
-			switch (action) {
-			case 'complete':
-				if (!task.closed) {
-					await context.dispatch('setPercentComplete', { task, complete: 100 })
+			// One task that fails does not stop the others
+			try {
+				switch (action) {
+				case 'complete':
+					if (!task.closed) {
+						await context.dispatch('setPercentComplete', { task, complete: 100 })
+						changed++
+					}
+					break
+				case 'reopen':
+					if (task.completed) {
+						await context.dispatch('setPercentComplete', { task, complete: 0 })
+						changed++
+					} else if (task.status === 'CANCELLED') {
+						await context.dispatch('setStatus', { task, status: 'NEEDS-ACTION' })
+						changed++
+					}
+					break
+				case 'column':
+					await context.dispatch('moveTaskToBoardColumn', { task, column: value.column, waitUntil: value.waitUntil || null })
 					changed++
+					break
+				case 'assign':
+					if ((assigneeOf(task)?.uid || null) !== (value?.uid || null)) {
+						await context.dispatch('setTbAssignee', { task, person: value })
+						changed++
+					}
+					break
+				case 'addTag':
+					if (!task.tags.includes(value)) {
+						await context.dispatch('setTags', { task, tags: [...task.tags, value] })
+						changed++
+					}
+					break
+				case 'removeTag':
+					if (task.tags.includes(value)) {
+						await context.dispatch('setTags', { task, tags: task.tags.filter(tag => tag !== value) })
+						changed++
+					}
+					break
+				case 'priority':
+					if (+task.priority !== +value) {
+						await context.dispatch('setPriority', { task, priority: value })
+						changed++
+					}
+					break
+				case 'due':
+					await context.dispatch('setDue', {
+						task,
+						due: value === null ? null : moment().add(value, 'days').startOf('day'),
+						allDay: true,
+					})
+					changed++
+					break
+				case 'move':
+					await context.dispatch('moveTask', { task, calendar: value })
+					changed++
+					break
 				}
-				break
-			case 'reopen':
-				if (task.completed) {
-					await context.dispatch('setPercentComplete', { task, complete: 0 })
-					changed++
-				} else if (task.status === 'CANCELLED') {
-					await context.dispatch('setStatus', { task, status: 'NEEDS-ACTION' })
-					changed++
-				}
-				break
-			case 'column':
-				await context.dispatch('moveTaskToBoardColumn', { task, column: value.column, waitUntil: value.waitUntil || null })
-				changed++
-				break
-			case 'assign':
-				if ((assigneeOf(task)?.uid || null) !== (value?.uid || null)) {
-					await context.dispatch('setTbAssignee', { task, person: value })
-					changed++
-				}
-				break
-			case 'addTag':
-				if (!task.tags.includes(value)) {
-					await context.dispatch('setTags', { task, tags: [...task.tags, value] })
-					changed++
-				}
-				break
-			case 'removeTag':
-				if (task.tags.includes(value)) {
-					await context.dispatch('setTags', { task, tags: task.tags.filter(tag => tag !== value) })
-					changed++
-				}
-				break
-			case 'priority':
-				if (+task.priority !== +value) {
-					await context.dispatch('setPriority', { task, priority: value })
-					changed++
-				}
-				break
-			case 'due':
-				await context.dispatch('setDue', {
-					task,
-					due: value === null ? null : moment().add(value, 'days').startOf('day'),
-					allDay: true,
-				})
-				changed++
-				break
-			case 'move':
-				await context.dispatch('moveTask', { task, calendar: value })
-				changed++
-				break
+			} catch (error) {
+				console.error('Could not change ' + task.summary, error)
+				failed++
 			}
 		}
 		if (action === 'move') {
 			// The tasks got new keys in the other list
 			context.commit('clearTbSelection')
 		}
-		return changed
+		return { changed, failed, total: tasks.length }
 	},
 }
 

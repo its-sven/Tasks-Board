@@ -46,6 +46,16 @@ class ReminderInfoTest extends TestCase {
 		$this->assertSame(['open' => false], $this->info("DUE;VALUE=DATE:20261207\r\nSTATUS:CANCELLED\r\n"));
 	}
 
+	public function testIsClosed(): void {
+		$this->assertTrue(ReminderInfo::isClosed($this->ics("STATUS:COMPLETED\r\n")));
+		$this->assertTrue(ReminderInfo::isClosed($this->ics("COMPLETED:20261207T080000Z\r\n")));
+		$this->assertTrue(ReminderInfo::isClosed($this->ics("STATUS:CANCELLED\r\n")));
+		$this->assertFalse(ReminderInfo::isClosed($this->ics("STATUS:IN-PROCESS\r\nPERCENT-COMPLETE:50\r\n")));
+		// The word in the title alone does not close a task
+		$this->assertFalse(ReminderInfo::isClosed(str_replace('SUMMARY:Test', 'SUMMARY:Not COMPLETED yet', $this->ics(''))));
+		$this->assertFalse(ReminderInfo::isClosed('COMPLETED but no iCalendar'));
+	}
+
 	public function testFollowUpOnlyWithTheWaitingTag(): void {
 		$alarm = "BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Follow-up\r\nX-TASKS-BOARD-FOLLOW-UP:1\r\nTRIGGER;VALUE=DATE-TIME:20261208T070000Z\r\nEND:VALARM\r\n";
 		$info = $this->info("CATEGORIES:Office,waiting\r\n" . $alarm);

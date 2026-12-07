@@ -244,6 +244,7 @@ import TbFollowUpBadge from '../tb/components/TbFollowUpBadge.vue'
 import TbSubtaskToggle from '../tb/components/TbSubtaskToggle.vue'
 import TbTitleField from '../tb/components/TbTitleField.vue'
 import { tbt } from '../tb/l10n.js'
+import { subtaskCount } from '../tb/progress.js'
 import { offsetAtPoint } from '../tb/title.js'
 import { isWaitingTagName } from '../tb/waiting.js'
 import FileTreeOutline from 'vue-material-design-icons/FileTreeOutline.vue'
@@ -461,8 +462,7 @@ export default {
 
 		/** Tasks Board: done/total of the subtasks */
 		tbSubtaskCount() {
-			const subTasks = Object.values(this.task.subTasks)
-			return { done: subTasks.filter(task => task.closed).length, total: subTasks.length }
+			return subtaskCount(this.task)
 		},
 
 		hasHiddenSubtasks() {

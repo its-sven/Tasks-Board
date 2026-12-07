@@ -231,10 +231,12 @@ everything below them. A click on a task opens it in the sidebar.
 
 <script>
 import { assigneeOf } from '../assignee.js'
+import { loadCompletedTasks } from '../closed.js'
 import { shortDate } from '../dates.js'
 import { followUpDate, isWaitingTagName, priorityGroup } from '../board.js'
 import { isListHidden } from '../hidden.js'
 import { tbt } from '../l10n.js'
+import { nowMixin } from '../now.js'
 import {
 	attention,
 	breakdown,
@@ -253,7 +255,6 @@ import TbDashBars from '../components/TbDashBars.vue'
 import TbDashHistory from '../components/TbDashHistory.vue'
 import TbDashRing from '../components/TbDashRing.vue'
 
-import moment from '@nextcloud/moment'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
@@ -272,9 +273,6 @@ import TableLarge from 'vue-material-design-icons/TableLarge.vue'
 /** View settings key of the dashboard (stored with the other views) */
 const VIEW_KEY = 'dashboard'
 
-/** Lists whose completed tasks were loaded for the dashboard (this page load) */
-const loadedCompleted = new Set()
-
 export default {
 	name: 'TbDashboard',
 	components: {
@@ -289,10 +287,10 @@ export default {
 		TbDashRing,
 		TableLarge,
 	},
+	mixins: [nowMixin],
 	data() {
 		return {
 			loading: false,
-			now: moment(),
 			expanded: {},
 			tableViews: {},
 		}
@@ -416,7 +414,7 @@ export default {
 			const date = (value) => shortDate(value)
 			const person = (task) => assigneeOf(task)?.displayName || ''
 			return [
-				{ key: 'overdue', title: this.stateLabel('overdue'), icon: AlertCircleOutline, tasks: lists.overdue, hint: tbt('Open and due before today'), meta: task => [person(task), tbt('due {date}', { date: date(task.dueMoment) })].filter(Boolean).join(' · ') },
+				{ key: 'overdue', title: this.stateLabel('overdue'), icon: AlertCircleOutline, tasks: lists.overdue, hint: tbt('Open and past the due date'), meta: task => [person(task), tbt('due {date}', { date: date(task.dueMoment) })].filter(Boolean).join(' · ') },
 				{ key: 'followups', title: tbt('Follow-up due'), icon: BellAlertOutline, tasks: lists.followUps, hint: tbt('Waiting, the follow-up date is reached'), meta: task => [person(task), date(followUpDate(task, this.now))].filter(Boolean).join(' · ') },
 				{ key: 'nextFollowUps', title: tbt('Next follow-ups'), icon: BellOutline, tasks: lists.nextFollowUps, hint: tbt('Waiting, follow-up in the next {days} days', { days: NEXT_FOLLOW_UP_DAYS }), meta: task => [person(task), date(followUpDate(task, this.now))].filter(Boolean).join(' · ') },
 				{ key: 'unassigned', title: tbt('Not assigned'), icon: AccountQuestionOutline, tasks: lists.unassigned, hint: tbt('Open, nobody responsible'), meta: task => this.priorityLabel(priorityGroup(task)) },
@@ -440,10 +438,6 @@ export default {
 	},
 	mounted() {
 		this.loadCompleted()
-		this.timer = setInterval(() => { this.now = moment() }, 60000)
-	},
-	beforeUnmount() {
-		clearInterval(this.timer)
 	},
 	methods: {
 		tbt,
@@ -516,18 +510,14 @@ export default {
 		},
 		/** Completed tasks count for "done this week" and the history */
 		async loadCompleted() {
-			const missing = this.calendarOptions.filter(calendar => !loadedCompleted.has(calendar.id))
-			if (!missing.length) {
+			if (this.calendarOptions.every(calendar => calendar.loadedCompleted)) {
 				return
 			}
-			missing.forEach(calendar => loadedCompleted.add(calendar.id))
 			this.loading = true
 			try {
-				await Promise.all(missing.map(calendar => this.$store.dispatch('getTasksFromCalendar', { calendar, completed: true, related: null })
-					.catch(error => {
-						loadedCompleted.delete(calendar.id)
-						console.error('Could not load the completed tasks of ' + calendar.displayName, error)
-					})))
+				await loadCompletedTasks(this.$store, this.calendarOptions)
+			} catch (error) {
+				console.error('Could not load the completed tasks', error)
 			} finally {
 				this.loading = false
 			}

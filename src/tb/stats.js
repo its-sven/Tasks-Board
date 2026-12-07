@@ -12,6 +12,7 @@
 
 import { assigneeOf } from './assignee.js'
 import { boardColumn, isWaitingTagName, priorityGroup } from './board.js'
+import { isOverdue } from './dates.js'
 import { followUpDate, followUpState, isFollowUpDue } from './waiting.js'
 
 import moment from '@nextcloud/moment'
@@ -29,7 +30,7 @@ export const STALE_DAYS = 14
 export const NEXT_FOLLOW_UP_DAYS = 14
 
 /**
- * Work state of a task: done, cancelled, overdue (open and due before today),
+ * Work state of a task: done, cancelled, overdue (see isOverdue),
  * waiting, inProgress or open
  *
  * @param {object} task The task
@@ -41,7 +42,7 @@ export function workState(task, now = moment()) {
 	if (column === 'done' || column === 'cancelled') {
 		return column
 	}
-	if (task.dueMoment?.isValid() && task.dueMoment.isBefore(now, 'day')) {
+	if (isOverdue(task, now)) {
 		return 'overdue'
 	}
 	return column

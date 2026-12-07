@@ -1,7 +1,7 @@
 import selection, { handleSelectClick } from '../../../../src/tb/store/selection.js'
 import { makeCalendar, makeTask } from './helpers.js'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createStore } from 'vuex'
 
 /**
@@ -78,10 +78,26 @@ describe('selection - actions for all', () => {
 		const b = makeTask(calendar, { uid: 'b' })
 		const c = makeTask(shared, { uid: 'c' })
 		const ctx = context([a, b, c])
-		expect(await selection.actions.tbBulk(ctx, { action: 'priority', value: 5 })).toBe(1)
+		expect(await selection.actions.tbBulk(ctx, { action: 'priority', value: 5 })).toEqual({ changed: 1, failed: 0, total: 2 })
 		expect(ctx.calls).toEqual([['setPriority', 'b', 5]])
 		const ctx2 = context([a, b])
-		expect(await selection.actions.tbBulk(ctx2, { action: 'addTag', value: 'Netzwerk' })).toBe(2)
+		expect((await selection.actions.tbBulk(ctx2, { action: 'addTag', value: 'Netzwerk' })).changed).toBe(2)
+	})
+
+	it('goes on with the other tasks when one fails', async () => {
+		const calendar = makeCalendar('work')
+		const tasks = ['a', 'b', 'c'].map(uid => makeTask(calendar, { uid }))
+		const ctx = context(tasks)
+		const record = ctx.dispatch
+		ctx.dispatch = async (type, payload) => {
+			if (payload.task.uid === 'b') {
+				throw new Error('server error')
+			}
+			return record(type, payload)
+		}
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+		expect(await selection.actions.tbBulk(ctx, { action: 'complete' })).toEqual({ changed: 2, failed: 1, total: 3 })
+		expect(ctx.calls.map(call => call[1])).toEqual(['a', 'c'])
 	})
 
 	it('moves main tasks with their subtasks once and ends the selection', async () => {
@@ -91,7 +107,7 @@ describe('selection - actions for all', () => {
 		const child = makeTask(work, { uid: 's', related: 'p' })
 		const single = makeTask(work, { uid: 'x' })
 		const ctx = context([parent, child, single])
-		expect(await selection.actions.tbBulk(ctx, { action: 'move', value: other })).toBe(2)
+		expect((await selection.actions.tbBulk(ctx, { action: 'move', value: other })).changed).toBe(2)
 		expect(ctx.calls.filter(call => call[0] === 'moveTask').map(call => call[1])).toEqual(['p', 'x'])
 		expect(ctx.calls).toContainEqual(['commit', 'clearTbSelection'])
 	})

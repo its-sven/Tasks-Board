@@ -75,7 +75,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<CalendarEnd :size="16" />
 				{{ dueShort }}
 			</span>
-			<button v-if="subtaskCount.total"
+			<button v-if="hasSubtasks"
 				type="button"
 				class="tb-card__meta-item tb-card__subtoggle"
 				:class="{ 'tb-card__subtoggle--open': expanded }"
@@ -131,16 +131,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script>
 import TaskCheckbox from '../../components/TaskCheckbox.vue'
 import { followUpDate, followUpState, isWaitingTagName, parentTask, priorityGroup } from '../board.js'
-import { shortDate } from '../dates.js'
+import { isOverdue, shortDate } from '../dates.js'
 import { openPathKeys } from '../fold.js'
 import { tbt } from '../l10n.js'
+import { nowMixin } from '../now.js'
+import { subtaskCount } from '../progress.js'
 import { countTaskItems, noteExcerpt } from '../markdown.js'
 import { isTaskReadOnly } from '../store/board.js'
 import TbAvatar from './TbAvatar.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
 import { handleSelectClick } from '../store/selection.js'
 
-import moment from '@nextcloud/moment'
 import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 
 import { assigneeOf } from '../assignee.js'
@@ -167,6 +168,7 @@ export default {
 		SubdirectoryArrowRight,
 		TaskCheckbox,
 	},
+	mixins: [nowMixin],
 	props: {
 		task: {
 			type: Object,
@@ -218,18 +220,18 @@ export default {
 			return [...this.task.tags].sort((a, b) => a.localeCompare(b))
 		},
 		subtaskCount() {
-			const subTasks = Object.values(this.task.subTasks || {})
-			return {
-				done: subTasks.filter(task => task.closed).length,
-				total: subTasks.length,
-			}
+			return subtaskCount(this.task)
+		},
+		/** Also with only cancelled subtasks, so they can still be shown */
+		hasSubtasks() {
+			return Object.keys(this.task.subTasks || {}).length > 0
 		},
 		followUp() {
 			if (this.task.closed) {
 				return null
 			}
-			const state = followUpState(this.task)
-			const date = shortDate(followUpDate(this.task))
+			const state = followUpState(this.task, this.now)
+			const date = shortDate(followUpDate(this.task, this.now))
 			switch (state) {
 			case 'pending':
 				return { short: tbt('Follow-up {date}', { date }), text: tbt('Follow-up {date}', { date }), alert: false }
@@ -242,7 +244,7 @@ export default {
 			}
 		},
 		overdue() {
-			return !this.task.closed && this.task.dueMoment.isValid() && this.task.dueMoment.isBefore(moment(), this.task.allDay ? 'day' : undefined)
+			return isOverdue(this.task, this.now)
 		},
 		dueShort() {
 			return shortDate(this.task.dueMoment)
@@ -290,7 +292,7 @@ export default {
 			return !this.task.closed && this.$store.getters.tbPredecessors(this.task).length > 0
 		},
 		hasMeta() {
-			return !!(this.followUp || this.dueString || this.subtaskCount.total || this.showProgress || this.checklist.total || this.waitsForOthers)
+			return !!(this.followUp || this.dueString || this.hasSubtasks || this.showProgress || this.checklist.total || this.waitsForOthers)
 		},
 	},
 	watch: {
@@ -315,8 +317,8 @@ export default {
 			return { high: 'priority--high', medium: 'priority--medium', low: 'priority--low' }[priorityGroup(task)] || ''
 		},
 		subtaskCountOf(task) {
-			const subTasks = Object.values(task.subTasks || {})
-			return subTasks.length ? { done: subTasks.filter(sub => sub.closed).length, total: subTasks.length } : null
+			const count = subtaskCount(task)
+			return count.total ? count : null
 		},
 		/**
 		 * Show the person of a subtask only if it differs from the main task

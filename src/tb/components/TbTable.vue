@@ -220,9 +220,11 @@ person and due date can be changed directly in the cell.
 <script>
 import TaskCheckbox from '../../components/TaskCheckbox.vue'
 import { boardColumn, collectBoardTasks, isFiltering, parentTask, priorityGroup } from '../board.js'
-import { shortDate } from '../dates.js'
+import { isOverdue, shortDate } from '../dates.js'
 import { openPathKeys, tableSubtaskFilter } from '../fold.js'
 import { tbt } from '../l10n.js'
+import { nowMixin } from '../now.js'
+import { subtaskCount } from '../progress.js'
 import { sort as tbSort } from '../sort.js'
 import { assigneeOf } from '../assignee.js'
 import { isTaskReadOnly } from '../store/board.js'
@@ -283,6 +285,7 @@ export default {
 		TbTitleField,
 		TimerSandEmpty,
 	},
+	mixins: [nowMixin],
 	props: {
 		calendars: {
 			type: Array,
@@ -304,7 +307,6 @@ export default {
 			// The name being changed in its row ({ key, selection })
 			renaming: null,
 			maxHeight: 'none',
-			now: moment(),
 			// Rows closed again with the arrow while they are open for now (task.key => true)
 			keepClosed: {},
 		}
@@ -435,13 +437,11 @@ export default {
 		this.setupSortable()
 		this.updateHeight()
 		window.addEventListener('resize', this.updateHeight)
-		this.timer = setInterval(() => { this.now = moment() }, 60000)
 		subscribe('tb:rename-task', this.onRenameRequest)
 	},
 	beforeUnmount() {
 		unsubscribe('tb:rename-task', this.onRenameRequest)
 		window.removeEventListener('resize', this.updateHeight)
-		clearInterval(this.timer)
 		this.sortable?.destroy()
 	},
 	updated() {
@@ -497,7 +497,7 @@ export default {
 			return isTaskReadOnly(task)
 		},
 		isOverdue(task) {
-			return !task.closed && task.dueMoment.isValid() && task.dueMoment.isBefore(this.now, 'day')
+			return isOverdue(task, this.now)
 		},
 		isFollowUp(task) {
 			return isFollowUpDue(task, this.now)
@@ -520,8 +520,7 @@ export default {
 			return [...task.tags].sort((a, b) => a.localeCompare(b)).slice(0, 3)
 		},
 		subtaskCount(task) {
-			const subTasks = Object.values(task.subTasks || {}).filter(sub => sub.status !== 'CANCELLED')
-			return { done: subTasks.filter(sub => sub.completed).length, total: subTasks.length }
+			return subtaskCount(task)
 		},
 		formatDate(value) {
 			return shortDate(value, true)
@@ -641,8 +640,13 @@ export default {
 				await this.$router.push({ name: 'collectionsTask', params: { collectionId: this.collectionId, taskId: task.uri } })
 			}
 		},
-		toggleCompleted(task) {
-			this.$store.dispatch('toggleCompleted', task)
+		async toggleCompleted(task) {
+			try {
+				await this.$store.dispatch('toggleCompleted', task)
+			} catch (error) {
+				console.error(error)
+				showError(tbt('Could not change the task.'))
+			}
 		},
 		openMenu(type, task, $event) {
 			if (isTaskReadOnly(task)) {
@@ -693,13 +697,18 @@ export default {
 				showError(tbt('Could not change the task.'))
 			}
 		},
-		pickDate(value) {
+		async pickDate(value) {
 			const task = this.menu?.task
 			this.menu = null
 			if (!task || !value) {
 				return
 			}
-			this.$store.dispatch('setDue', { task, due: moment(value, 'YYYY-MM-DD').startOf('day'), allDay: true })
+			try {
+				await this.$store.dispatch('setDue', { task, due: moment(value, 'YYYY-MM-DD').startOf('day'), allDay: true })
+			} catch (error) {
+				console.error(error)
+				showError(tbt('Could not change the task.'))
+			}
 		},
 		async confirmWait(date) {
 			const task = this.pendingWait

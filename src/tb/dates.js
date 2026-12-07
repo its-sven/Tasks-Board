@@ -4,8 +4,9 @@
  */
 
 /**
- * Short dates in the format of the user's locale, derived from its numeric
- * date format (L): 24.10. in German, 10/24 in English, 10-24 for ISO.
+ * Date helpers: short dates in the format of the user's locale, derived from
+ * its numeric date format (L): 24.10. in German, 10/24 in English, 10-24 for
+ * ISO; and the one rule for overdue tasks.
  */
 
 import moment from '@nextcloud/moment'
@@ -36,4 +37,20 @@ export function shortDate(value, withYear = false) {
 	}
 	const locale = moment.localeData(value.locale())
 	return value.format(shortFormat(locale.longDateFormat('L'), withYear))
+}
+
+/**
+ * Overdue: an open task whose due date has passed. With a time it is overdue
+ * from that minute on, an all-day task from the next day on.
+ *
+ * @param {object} task The task
+ * @param {moment.Moment} now The current time
+ * @return {boolean}
+ */
+export function isOverdue(task, now = moment()) {
+	const due = task.dueMoment
+	if (task.closed || !due?.isValid()) {
+		return false
+	}
+	return task.allDay ? due.isBefore(now, 'day') : due.isBefore(now)
 }

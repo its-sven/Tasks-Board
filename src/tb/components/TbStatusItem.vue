@@ -20,13 +20,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script>
 import MultiselectItem from '../../components/AppSidebar/MultiselectItem.vue'
 import { tbt } from '../l10n.js'
+import { nowMixin } from '../now.js'
 import { STATUS } from '../status.js'
 import { boardColumn } from '../waiting.js'
 import TbWaitDialog from './TbWaitDialog.vue'
 
 import { showError } from '@nextcloud/dialogs'
 import { translate as t } from '@nextcloud/l10n'
-import moment from '@nextcloud/moment'
 
 /**
  * The status of a task as one of the five board states
@@ -38,6 +38,7 @@ export default {
 		MultiselectItem,
 		TbWaitDialog,
 	},
+	mixins: [nowMixin],
 	inheritAttrs: false,
 	props: {
 		task: {
@@ -64,7 +65,7 @@ export default {
 			}))
 		},
 		column() {
-			return boardColumn(this.task, moment())
+			return boardColumn(this.task, this.now)
 		},
 		current() {
 			const option = this.options.find(entry => entry.type === this.column)

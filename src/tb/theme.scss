@@ -810,7 +810,8 @@ $breakpoint-mobile: 1024px;
 		}
 	}
 
-	.app-sidebar-header__description .tb-group:first-child {
+	// Dates, dependencies and assignment, moved from the fixed header to the top of the details tab
+	.tb-sidebar-fields .tb-group:first-child {
 		margin-top: 18px;
 	}
 

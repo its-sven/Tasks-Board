@@ -68,6 +68,22 @@ class ReminderService {
 	}
 
 	/**
+	 * Removes the due and follow-up reminders of a task for everyone,
+	 * e.g. when it was completed, cancelled or deleted
+	 *
+	 * @param int $calendarId Id of the list
+	 * @param string $taskUid UID of the task
+	 */
+	public function dismiss(int $calendarId, string $taskUid): void {
+		$objectId = $this->assignments->objectId(['id' => $calendarId], $taskUid);
+		foreach (['due', 'followup'] as $type) {
+			$notification = $this->notificationManager->createNotification();
+			$notification->setApp(Application::APP_ID)->setObject($type, $objectId);
+			$this->notificationManager->markProcessed($notification);
+		}
+	}
+
+	/**
 	 * Whether the reminders are on (app setting "reminders", default yes)
 	 *
 	 * @return bool

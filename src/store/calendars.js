@@ -845,7 +845,8 @@ const actions = {
 			const response = await findVTODObyState(calendar, completed, related)
 			if (response) {
 				// If we loaded completed tasks, note that.
-				if (completed) {
+				// Tasks Board: only when all of them were loaded, not just the completed subtasks of one task
+				if (completed && !related) {
 					calendar.loadedCompleted = true
 				}
 				// We don't want to lose the url information

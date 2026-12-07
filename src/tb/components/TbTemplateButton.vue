@@ -79,6 +79,7 @@ and the list. The task is copied with its subtasks.
 </template>
 
 <script>
+import { loadCompletedTasks } from '../closed.js'
 import { tbt } from '../l10n.js'
 import { templateSize, templateTasks } from '../templates.js'
 import openNewTask from '../../mixins/openNewTask.js'
@@ -163,11 +164,11 @@ export default {
 		/** Completed subtasks belong to the template too (they are copied as open tasks) */
 		async loadCompleted() {
 			const calendar = this.templateCalendar
-			if (!calendar || calendar.loadedCompleted) {
+			if (!calendar) {
 				return
 			}
 			try {
-				await this.$store.dispatch('getTasksFromCalendar', { calendar, completed: true, related: null })
+				await loadCompletedTasks(this.$store, [calendar])
 			} catch (error) {
 				console.error('Could not load the completed tasks of the template list', error)
 			}

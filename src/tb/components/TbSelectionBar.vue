@@ -376,8 +376,13 @@ export default {
 			}
 			this.busy = true
 			try {
-				const changed = await this.$store.dispatch('tbBulk', { action, value })
-				showSuccess(tbt('{count} tasks changed', { count: changed }))
+				const { changed, failed, total } = await this.$store.dispatch('tbBulk', { action, value })
+				if (failed) {
+					showError(tbt('{failed} of {total} tasks could not be changed.', { failed, total }))
+				}
+				if (changed || !failed) {
+					showSuccess(tbt('{count} tasks changed', { count: changed }))
+				}
 			} catch (error) {
 				console.error(error)
 				showError(tbt('Not all tasks could be changed.'))

@@ -119,7 +119,7 @@ All settings are under »Tasks settings« at the bottom of the navigation:
 * **For everyone:** automatic progress, notifications, template list, view options.
 * **For administrators:** the fixed tag list and the waiting tag. Without a setting the waiting tag is `wartet` on instances whose default language is German and `waiting` otherwise.
 
-The follow-up and due-today reminders are sent by a background job (hourly). Make sure the Nextcloud background jobs run via cron. The job reads a task again only when it changed (with a memory cache such as Redis). If a single task takes longer than 60 seconds, the run stops there, the Nextcloud log names the task (`Reminders stopped while reading task …`) and it is skipped until it changes. For administrators:
+The follow-up and due-today reminders are sent by a background job (hourly). Make sure the Nextcloud background jobs run via cron. A reminder disappears as soon as its task is completed, cancelled or deleted, in any app. The job reads a task again only when it changed (with a memory cache such as Redis). If a single task takes longer than 60 seconds, the run stops there, the Nextcloud log names the task (`Reminders stopped while reading task …`) and it is skipped until it changes. For administrators:
 
 * `php occ config:app:set tasks_board reminders --value=no` turns the reminders off (`config:app:delete tasks_board reminders` turns them on again).
 * `php occ config:app:set tasks_board reminders_task_seconds --value=120` changes the time limit per task.

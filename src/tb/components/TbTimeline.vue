@@ -343,10 +343,11 @@ On phones the timeline is only shown, not changed.
 <script>
 import { assigneeOf } from '../assignee.js'
 import { boardColumn, collectBoardTasks, isFiltering } from '../board.js'
-import { shortDate } from '../dates.js'
+import { isOverdue, shortDate } from '../dates.js'
 import { linkConflict, linkProblemText, LINK_ENDS, LINK_TYPES, linkType, linkTypeLabel, successorSentence } from '../dependencies.js'
 import { tableSubtaskFilter } from '../fold.js'
 import { tbt } from '../l10n.js'
+import { nowMixin } from '../now.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { STATUS } from '../status.js'
 import { treeRows } from '../table.js'
@@ -389,6 +390,7 @@ export default {
 		TbAvatar,
 		TimerSandEmpty,
 	},
+	mixins: [nowMixin],
 	props: {
 		calendars: {
 			type: Array,
@@ -406,7 +408,6 @@ export default {
 	data() {
 		return {
 			maxHeight: 'none',
-			now: moment(),
 			drag: null,
 			// Drawing the dates of a task without dates
 			draw: null,
@@ -683,12 +684,10 @@ export default {
 		this.updateTouch()
 		this.updateHeight()
 		window.addEventListener('resize', this.onResize)
-		this.timer = setInterval(() => { this.now = moment() }, 60000)
 		this.$nextTick(() => this.scrollToToday(false))
 	},
 	beforeUnmount() {
 		window.removeEventListener('resize', this.onResize)
-		clearInterval(this.timer)
 		this.stopDrag()
 		this.closeLinkMenu()
 	},
@@ -771,7 +770,7 @@ export default {
 			return shortDate(value)
 		},
 		isOverdue(task) {
-			return !task.closed && task.dueMoment.isValid() && task.dueMoment.isBefore(this.now, 'day')
+			return isOverdue(task, this.now)
 		},
 		statusLabel(task) {
 			return tbt(STATUS[boardColumn(task, this.now)].label)

@@ -24,6 +24,7 @@ namespace OCA\TasksBoard\AppInfo;
 
 use OCA\TasksBoard\Dashboard\TasksWidget;
 use OCA\TasksBoard\Listeners\BeforeTemplateRenderedListener;
+use OCA\TasksBoard\Listeners\TaskClosedListener;
 use OCA\TasksBoard\Notification\Notifier;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -49,6 +50,13 @@ class Application extends App implements IBootstrap {
 
 		// Tasks Board: notifications for assigned and completed tasks
 		$context->registerNotifierService(Notifier::class);
+
+		// Tasks Board: remove the reminders of tasks that are closed or deleted, in any app.
+		// Public events since Nextcloud 32, before in the DAV app; a name that does not exist is never dispatched.
+		foreach (TaskClosedListener::EVENTS as $event) {
+			$context->registerEventListener('OCP\\Calendar\\Events\\' . $event, TaskClosedListener::class);
+			$context->registerEventListener('OCA\\DAV\\Events\\' . $event, TaskClosedListener::class);
+		}
 	}
 
 	public function boot(IBootContext $context): void {

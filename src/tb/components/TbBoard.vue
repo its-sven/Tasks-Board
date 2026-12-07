@@ -114,6 +114,7 @@ import {
 	manualOrderChanges,
 } from '../board.js'
 import { tbt } from '../l10n.js'
+import { nowMixin } from '../now.js'
 import { sort as tbSort } from '../sort.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { currentPerson, currentUid, requestNotification } from '../store/assignment.js'
@@ -142,6 +143,7 @@ export default {
 		Plus,
 		Sortable,
 	},
+	mixins: [nowMixin],
 	props: {
 		/** Calendars to show */
 		calendars: {
@@ -217,6 +219,8 @@ export default {
 				sortOrder: this.manualOrder ? 'manual' : this.sortOrder,
 				sortDirection: this.manualOrder ? false : this.sortDirection,
 				sortFn: tbSort,
+				// The columns depend on the day only: rebuilt at midnight, not every minute (e.g. during a drag)
+				now: moment(this.today, 'YYYY-MM-DD'),
 			})
 		},
 		manualOrder() {
@@ -441,6 +445,10 @@ export default {
 				return
 			}
 			this.applyOrder(this.columnCards($event.to.dataset.lane, column), task, $event.newIndex)
+				.catch(error => {
+					console.error(error)
+					showError(tbt('Could not move the task.'))
+				})
 		},
 		/**
 		 * Puts the card SortableJS moved back to where Vue rendered it, the store change re-renders the board
@@ -460,12 +468,9 @@ export default {
 			const lane = this.board.find(lane => lane.key === laneKey)
 			return lane ? this.visibleCards(lane, column) : []
 		},
-		applyOrder(cards, task, index) {
-			for (const change of manualOrderChanges(cards, task, index)) {
-				if (!isTaskReadOnly(change.task)) {
-					this.$store.dispatch('setSortOrder', change)
-				}
-			}
+		async applyOrder(cards, task, index) {
+			const changes = manualOrderChanges(cards, task, index).filter(change => !isTaskReadOnly(change.task))
+			await Promise.all(changes.map(change => this.$store.dispatch('setSortOrder', change)))
 		},
 		confirmWait(date) {
 			const { task, position } = this.pendingWait
@@ -476,7 +481,7 @@ export default {
 			try {
 				await this.$store.dispatch('moveTaskToBoardColumn', { task, column, waitUntil })
 				if (position) {
-					this.applyOrder(position.cards, task, position.index)
+					await this.applyOrder(position.cards, task, position.index)
 				}
 			} catch (error) {
 				console.error(error)
@@ -486,8 +491,13 @@ export default {
 		showClosedTasks() {
 			this.$store.dispatch('setTbShowClosed', true)
 		},
-		toggleCompleted(task) {
-			this.$store.dispatch('toggleCompleted', task)
+		async toggleCompleted(task) {
+			try {
+				await this.$store.dispatch('toggleCompleted', task)
+			} catch (error) {
+				console.error(error)
+				showError(tbt('Could not change the task.'))
+			}
 		},
 		async openTask(task) {
 			if (this.$route.params.taskId === task.uri) {

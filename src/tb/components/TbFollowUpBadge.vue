@@ -41,6 +41,7 @@ Opens a small menu: stop waiting or set a new follow-up date.
 <script>
 import { shortDate } from '../dates.js'
 import { tbt } from '../l10n.js'
+import { nowMixin } from '../now.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { followUpDate, followUpState } from '../waiting.js'
 
@@ -63,6 +64,7 @@ export default {
 		NcActions,
 		TimerSandEmpty,
 	},
+	mixins: [nowMixin],
 	props: {
 		task: {
 			type: Object,
@@ -76,7 +78,7 @@ export default {
 	},
 	computed: {
 		followUp() {
-			return this.task.closed ? null : followUpState(this.task)
+			return this.task.closed ? null : followUpState(this.task, this.now)
 		},
 		due() {
 			return this.followUp === 'reached' || this.followUp === 'noDate'
@@ -88,7 +90,7 @@ export default {
 			return isTaskReadOnly(this.task)
 		},
 		date() {
-			return shortDate(followUpDate(this.task))
+			return shortDate(followUpDate(this.task, this.now))
 		},
 		label() {
 			if (this.followUp === 'noDate') {

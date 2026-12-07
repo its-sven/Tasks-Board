@@ -397,7 +397,8 @@ export default {
 	&__editor {
 		border: 1px solid var(--color-border-dark);
 		border-radius: var(--tb-radius, 10px);
-		overflow: hidden;
+		// clip, not hidden: hidden would end the sticky toolbar at the editor instead of the sidebar
+		overflow: clip;
 
 		&:focus-within {
 			border-color: var(--color-primary-element);

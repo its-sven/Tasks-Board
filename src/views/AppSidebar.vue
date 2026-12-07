@@ -40,60 +40,62 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			<Teleport :to="tbTitleHost || 'body'" :disabled="!tbTitleHost">
 				<TbSidebarTitle ref="tbTitle" :task="task" :read-only="readOnly" />
 			</Teleport>
-			<!-- Tasks Board: fields in groups -->
-			<div v-if="!readOnly || task.start || task.due" class="tb-group tb-group--dates" :data-title="tbt('Dates')">
-				<DateTimePickerItem v-show="!readOnly || task.start"
-					:date="task.startMoment"
-					:value="newStartDate"
-					:all-day="allDay"
-					:property-string="startDateString"
-					:read-only="readOnly"
-					:task="task"
-					@editing="(editing) => editingStart = editing"
-					@set-value="setStartDate">
-					<template #icon>
-						<CalendarStart :size="20" />
-					</template>
-				</DateTimePickerItem>
-				<DateTimePickerItem v-show="!readOnly || task.due"
-					:date="task.dueMoment"
-					:value="newDueDate"
-					:all-day="allDay"
-					:property-string="dueDateString"
-					:read-only="readOnly"
-					:task="task"
-					@editing="(editing) => editingDue = editing"
-					@set-value="setDueDate">
-					<template #icon>
-						<CalendarEnd :size="20" />
-					</template>
-				</DateTimePickerItem>
-				<CheckboxItem v-show="showAllDayToggle"
-					id="allDayToggle"
-					:checked="allDay"
-					:read-only="readOnly"
-					:property-string="t('tasks', 'All day')"
-					@set-checked="toggleAllDay(task)" />
-				<RecurrenceItem v-show="(task.start || task.due) && (!readOnly || task.isRecurring)"
-					:task="task"
-					:read-only="readOnly">
-					<template #icon>
-						<Repeat :size="20" />
-					</template>
-				</RecurrenceItem>
-			</div>
-			<!-- Tasks Board: what the task waits for and what comes after it -->
-			<TbDependencies :task="task" :read-only="readOnly" />
-			<div class="tb-group tb-group--assignment" :data-title="tbt('Assignment')">
-				<CalendarPickerItem :disabled="readOnly"
-					:calendar="task.calendar"
-					:calendars="targetCalendars"
-					@change-calendar="changeCalendar" />
-				<!-- Tasks Board: assigned person -->
-				<TbAssigneeItem v-show="!readOnly || task._tbAssignee"
-					:task="task"
-					:read-only="readOnly" />
-			</div>
+			<!-- Tasks Board: fields in groups, moved into the details tab so they scroll with the notes (tbFieldsHost) -->
+			<Teleport :to="tbFieldsHost || 'body'" :disabled="!tbFieldsHost">
+				<div v-if="!readOnly || task.start || task.due" class="tb-group tb-group--dates" :data-title="tbt('Dates')">
+					<DateTimePickerItem v-show="!readOnly || task.start"
+						:date="task.startMoment"
+						:value="newStartDate"
+						:all-day="allDay"
+						:property-string="startDateString"
+						:read-only="readOnly"
+						:task="task"
+						@editing="(editing) => editingStart = editing"
+						@set-value="setStartDate">
+						<template #icon>
+							<CalendarStart :size="20" />
+						</template>
+					</DateTimePickerItem>
+					<DateTimePickerItem v-show="!readOnly || task.due"
+						:date="task.dueMoment"
+						:value="newDueDate"
+						:all-day="allDay"
+						:property-string="dueDateString"
+						:read-only="readOnly"
+						:task="task"
+						@editing="(editing) => editingDue = editing"
+						@set-value="setDueDate">
+						<template #icon>
+							<CalendarEnd :size="20" />
+						</template>
+					</DateTimePickerItem>
+					<CheckboxItem v-show="showAllDayToggle"
+						id="allDayToggle"
+						:checked="allDay"
+						:read-only="readOnly"
+						:property-string="t('tasks', 'All day')"
+						@set-checked="toggleAllDay(task)" />
+					<RecurrenceItem v-show="(task.start || task.due) && (!readOnly || task.isRecurring)"
+						:task="task"
+						:read-only="readOnly">
+						<template #icon>
+							<Repeat :size="20" />
+						</template>
+					</RecurrenceItem>
+				</div>
+				<!-- Tasks Board: what the task waits for and what comes after it -->
+				<TbDependencies :task="task" :read-only="readOnly" />
+				<div class="tb-group tb-group--assignment" :data-title="tbt('Assignment')">
+					<CalendarPickerItem :disabled="readOnly"
+						:calendar="task.calendar"
+						:calendars="targetCalendars"
+						@change-calendar="changeCalendar" />
+					<!-- Tasks Board: assigned person -->
+					<TbAssigneeItem v-show="!readOnly || task._tbAssignee"
+						:task="task"
+						:read-only="readOnly" />
+				</div>
+			</Teleport>
 		</template>
 
 		<template v-if="!task || (task && task.deleteCountdown === null)" #secondary-actions>
@@ -183,6 +185,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				<InformationOutline :size="20" />
 			</template>
 			<div>
+				<!-- Tasks Board: dates, dependencies and assignment from the header land here (Teleport above) -->
+				<div class="tb-sidebar-fields" />
 				<!-- Tasks Board: fields in groups, rarely used ones under "More fields" -->
 				<div v-if="!readOnly || task.status || task.priority || task.complete || task.completed" class="tb-group tb-group--status" :data-title="tbt('Status')">
 					<!-- Tasks Board: the five states of the board instead of the iCalendar status -->
@@ -444,6 +448,7 @@ export default {
 			editingSummary: false,
 			// Tasks Board: the header row the title is moved into (TbSidebarTitle)
 			tbTitleHost: null,
+			tbFieldsHost: null,
 			editingStart: false,
 			editingDue: false,
 			loading: false,
@@ -870,12 +875,18 @@ export default {
 
 		/**
 		 * Tasks Board: where the title goes (the name row of the sidebar header)
+		 * and where the fields of the header go (top of the details tab)
 		 */
 		tbFindTitleHost() {
 			const root = this.$el?.querySelector ? this.$el : document
 			const host = root.querySelector('.app-sidebar-header__mainname-container') || null
 			if (host !== this.tbTitleHost) {
 				this.tbTitleHost = host
+			}
+			// The fields scroll with the details tab instead of standing in the fixed header
+			const fields = root.querySelector('.tb-sidebar-fields') || null
+			if (fields !== this.tbFieldsHost) {
+				this.tbFieldsHost = fields
 			}
 		},
 

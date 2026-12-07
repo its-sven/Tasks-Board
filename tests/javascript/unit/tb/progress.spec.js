@@ -1,4 +1,4 @@
-import { applyNewTaskDefaults, applyProgress, computeProgress, parsePrefs } from '../../../../src/tb/progress.js'
+import { applyNewTaskDefaults, applyProgress, computeProgress, parsePrefs, subtaskCount } from '../../../../src/tb/progress.js'
 
 import moment from '@nextcloud/moment'
 
@@ -15,6 +15,9 @@ describe('progress', () => {
 		link(parent, makeTask(calendar, { uid: 'p3', related: 'pp', status: 'CANCELLED' }))
 		link(parent, makeTask(calendar, { uid: 'p4', related: 'pp', status: 'IN-PROCESS' }))
 		expect(computeProgress(parent)).toBe(33)
+		// The same count list, board and table show
+		expect(subtaskCount(parent)).toEqual({ done: 1, total: 3 })
+		expect(subtaskCount(makeTask(calendar, { uid: 'p5' }))).toEqual({ done: 0, total: 0 })
 	})
 
 	it('stops at 99 % so the main task stays open', () => {

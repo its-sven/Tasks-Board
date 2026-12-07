@@ -1,3 +1,14 @@
+## 1.6.4 - 2026-12-07
+
+### Fixed
+- Long notes could only be scrolled in a small window of the sidebar, below the dates and the assignment that stood still. Now the whole sidebar scrolls in one piece, only the title row stays on top, and the formatting bar of the note editor stays visible while you scroll
+- "Show closed" left out the completed tasks of a list once one of its tasks had been opened, until the page was reloaded. Copies of a template could miss its checked-off subtasks for the same reason
+- Due and follow-up reminders now disappear as soon as the task is completed, cancelled or deleted, also when this happens in another app
+- Overdue is the same everywhere: a task with a due time is overdue from that minute on, an all-day task from the next day on (before, table, timeline and dashboard waited for the next day, the board did not)
+- The number of done subtasks is the same in list, board and table; cancelled subtasks do not count, as for the automatic progress
+- Board cards, status and follow-up badges now change at the follow-up day or due time without reloading the page
+- An action for several selected tasks goes on with the others when one fails and says how many could not be changed. Errors when checking off a task or picking a date in table and board are shown
+
 ## 1.6.3 - 2026-12-07
 
 ### Fixed
