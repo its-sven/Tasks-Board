@@ -1,3 +1,7 @@
+/**
+ * SPDX-FileCopyrightText: 2026 Sven Würth
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
 import { describe, expect, it } from 'vitest'
 import { dueChoices } from '../../../../src/tb/dates.js'
 import { PRIORITY_GROUPS, priorityChoices, priorityClass, priorityGroup, priorityGroupLabel, priorityName } from '../../../../src/tb/priority.js'

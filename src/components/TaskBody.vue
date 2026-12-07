@@ -99,16 +99,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					:title="t('tasks', 'Task has a note')"
 					@click="openAppSidebarTab($event, 'app-sidebar-tab-notes')"
 					@dblclick.stop="openAppSidebarTab($event, 'app-sidebar-tab-notes', true)" />
-				<!-- Tasks Board: closed subtasks, follow-up due, assigned person -->
-				<span v-if="!showSubtasks && filteredSubtasks.length"
-					class="tb-subcount"
-					:title="tbt('{done} of {total} subtasks done', tbSubtaskCount)">
-					<FileTreeOutline :size="16" />
-					{{ tbSubtaskCount.done }}/{{ tbSubtaskCount.total }}
-				</span>
-				<TbFollowUpBadge :task="task" class="no-nav" />
-				<TbDependencyBadge :task="task" />
-				<TbAvatar :person="task._tbAssignee" class="tb-row-avatar" />
+				<!-- Tasks Board: closed subtasks, follow-up due, dependencies, assigned person -->
+				<TbRowBadges :task="task" :show-count="!showSubtasks && filteredSubtasks.length > 0" />
 				<div v-if="task.due || task.completed" :class="{'date--overdue': overdue(task.dueMoment) && !task.completed}" class="date">
 					<span class="date__short" :class="{ 'date__short--completed': task.completed }">{{ dueDateShort }}</span>
 					<span class="date__long" :class="{ 'date__long--date-only': task.allDay && !task.completed, 'date__long--completed': task.completed }">{{ dueDateLong }}</span>
@@ -238,16 +230,12 @@ import { overdue, sort, searchSubTasks, isTaskInList } from '../store/storeHelpe
 import TaskCheckbox from './TaskCheckbox.vue'
 import TaskStatusDisplay from './TaskStatusDisplay.vue'
 import TaskDragContainer from './TaskDragContainer.vue'
-import TbAvatar from '../tb/components/TbAvatar.vue'
-import TbDependencyBadge from '../tb/components/TbDependencyBadge.vue'
-import TbFollowUpBadge from '../tb/components/TbFollowUpBadge.vue'
+import TbRowBadges from '../tb/components/TbRowBadges.vue'
 import TbSubtaskToggle from '../tb/components/TbSubtaskToggle.vue'
 import TbTitleField from '../tb/components/TbTitleField.vue'
 import { tbt } from '../tb/l10n.js'
-import { subtaskCount } from '../tb/progress.js'
 import { offsetAtPoint } from '../tb/title.js'
 import { isWaitingTagName } from '../tb/waiting.js'
-import FileTreeOutline from 'vue-material-design-icons/FileTreeOutline.vue'
 import { handleSelectClick } from '../tb/store/selection.js'
 import Task from '../models/task.js'
 import openNewTask from '../mixins/openNewTask.js'
@@ -291,12 +279,9 @@ export default {
 	},
 	components: {
 		CreateMultipleTasksDialog,
-		TbAvatar,
-		TbDependencyBadge,
-		TbFollowUpBadge,
+		TbRowBadges,
 		TbSubtaskToggle,
 		TbTitleField,
-		FileTreeOutline,
 		TaskCheckbox,
 		TaskStatusDisplay,
 		TaskDragContainer,
@@ -458,11 +443,6 @@ export default {
 			return Object.values(this.task.subTasks).some(subTask => {
 				return subTask.closed
 			})
-		},
-
-		/** Tasks Board: done/total of the subtasks */
-		tbSubtaskCount() {
-			return subtaskCount(this.task)
 		},
 
 		hasHiddenSubtasks() {

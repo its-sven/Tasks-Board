@@ -1,3 +1,7 @@
+/**
+ * SPDX-FileCopyrightText: 2026 Sven Würth
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
 import { describe, expect, it, vi } from 'vitest'
 import { openTask, taskRoute } from '../../../../src/tb/route.js'
 

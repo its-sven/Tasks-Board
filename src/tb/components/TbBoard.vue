@@ -108,21 +108,19 @@ import {
 	ADD_COLUMNS,
 	MANUAL_COLUMNS,
 	buildBoard,
-	collectBoardTasks,
 	collectionTaskProperties,
 	effectiveLanes,
 	laneTaskDefaults,
 	manualOrderChanges,
 } from '../board.js'
 import { tbt } from '../l10n.js'
-import { nowMixin } from '../now.js'
-import { openTask } from '../route.js'
 import { priorityGroupLabel } from '../priority.js'
 import { sort as tbSort } from '../sort.js'
 import { dragOrigin, restoreDragged } from '../sortable.js'
 import { statusLabel } from '../status.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { currentPerson, currentUid, requestNotification } from '../store/assignment.js'
+import { viewMixin } from '../view.js'
 import TbAvatar from './TbAvatar.vue'
 import TbBoardCard from './TbBoardCard.vue'
 import TbWaitDialog from './TbWaitDialog.vue'
@@ -134,7 +132,6 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import Plus from 'vue-material-design-icons/Plus.vue'
 
 import { Sortable } from 'sortablejs-vue3'
-import { mapGetters } from 'vuex'
 
 const LIMITED_COLUMNS = ['done', 'cancelled']
 
@@ -148,24 +145,7 @@ export default {
 		Plus,
 		Sortable,
 	},
-	mixins: [nowMixin],
-	props: {
-		/** Calendars to show */
-		calendars: {
-			type: Array,
-			required: true,
-		},
-		/** Collection id or null for a single list */
-		collectionId: {
-			type: String,
-			default: null,
-		},
-		/** Key of the stored view settings */
-		viewKey: {
-			type: String,
-			required: true,
-		},
-	},
+	mixins: [viewMixin],
 	data() {
 		return {
 			pendingWait: null,
@@ -178,20 +158,8 @@ export default {
 		}
 	},
 	computed: {
-		...mapGetters({
-			searchQuery: 'searchQuery',
-			filter: 'filter',
-			sortOrder: 'sortOrder',
-			sortDirection: 'sortDirection',
-		}),
-		view() {
-			return this.$store.getters.tbView(this.viewKey)
-		},
 		lanes() {
 			return effectiveLanes(this.view)
-		},
-		showClosed() {
-			return this.$store.getters.tbShowClosed
 		},
 		/**
 		 * The column "Cancelled" only with the completed tasks shown and when it has cards
@@ -206,14 +174,7 @@ export default {
 			return !!this.collectionId && this.lanes !== 'calendar'
 		},
 		tasks() {
-			const tasks = collectBoardTasks({
-				calendars: this.calendars,
-				collectionId: this.collectionId,
-				cards: this.view.cards,
-				searchQuery: this.searchQuery,
-				filter: this.filter,
-			})
-			return this.showClosed ? tasks : tasks.filter(task => !task.closed)
+			return this.viewTasks(this.view.cards)
 		},
 		board() {
 			return buildBoard(this.tasks, {
@@ -462,9 +423,6 @@ export default {
 				console.error(error)
 				showError(tbt('Could not change the task.'))
 			}
-		},
-		openTask(task) {
-			return openTask(this, task, this.collectionId)
 		},
 	},
 }

@@ -297,16 +297,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					</button>
 				</div>
 				<!-- Tasks Board: notes always below the details instead of a separate tab -->
-				<section v-if="!readOnly || task.note" id="tb-sidebar-notes" class="tb-sidebar-notes">
-					<h3 class="tb-sidebar-notes__title">
-						<TextBoxOutline :size="18" />
-						{{ t('tasks', 'Notes') }}
-					</h3>
-					<NotesItem :value="task.note"
-						:read-only="readOnly"
-						:task="task"
-						@set-value="({task, value}) => setNote({ task, note: value })" />
-				</section>
+				<TbSidebarNotes :task="task" :read-only="readOnly" />
 			</div>
 		</NcAppSidebarTab>
 		<NcEmptyContent v-else :description="taskStatusLabel">
@@ -328,7 +319,7 @@ import RecurrenceItem from '../components/AppSidebar/RecurrenceItem.vue'
 import SliderItem from '../components/AppSidebar/SliderItem.vue'
 import TagsItem from '../components/AppSidebar/TagsItem.vue'
 import TextItem from '../components/AppSidebar/TextItem.vue'
-import NotesItem from '../tb/components/TbNotesItem.vue'
+import TbSidebarNotes from '../tb/components/TbSidebarNotes.vue'
 import TbAssigneeItem from '../tb/components/TbAssigneeItem.vue'
 import TbSidebarResizer from '../tb/components/TbSidebarResizer.vue'
 import TbDependencies from '../tb/components/TbDependencies.vue'
@@ -336,6 +327,7 @@ import TbSidebarTitle from '../tb/components/TbSidebarTitle.vue'
 import TbStatusItem from '../tb/components/TbStatusItem.vue'
 import TbTagListHint from '../tb/components/TbTagListHint.vue'
 import { tbt } from '../tb/l10n.js'
+import { sidebarHostsMixin } from '../tb/sidebarHosts.js'
 import { tagOptions } from '../tb/taglist.js'
 import TaskCheckbox from '../components/TaskCheckbox.vue'
 import { mapICALAlarmsToAlarmObjects } from '../models/alarm.js'
@@ -369,7 +361,6 @@ import Percent from 'vue-material-design-icons/Percent.vue'
 import Pin from 'vue-material-design-icons/PinOutline.vue'
 import PinOff from 'vue-material-design-icons/PinOffOutline.vue'
 import Star from 'vue-material-design-icons/StarOutline.vue'
-import TextBoxOutline from 'vue-material-design-icons/TextBoxOutline.vue'
 import ChevronDown from 'vue-material-design-icons/ChevronDown.vue'
 import ChevronUp from 'vue-material-design-icons/ChevronUp.vue'
 import Repeat from 'vue-material-design-icons/Repeat.vue'
@@ -408,7 +399,6 @@ export default {
 		Repeat,
 		PinOff,
 		Star,
-		TextBoxOutline,
 		Undo,
 		Web,
 		NcEmptyContent,
@@ -417,7 +407,7 @@ export default {
 		TagsItem,
 		TextItem,
 		CalendarPickerItem,
-		NotesItem,
+		TbSidebarNotes,
 		TbAssigneeItem,
 		TbSidebarResizer,
 		TbDependencies,
@@ -426,6 +416,8 @@ export default {
 		TbTagListHint,
 		TaskCheckbox,
 	},
+	// Tasks Board: places in the header and details tab parts of the sidebar are moved to
+	mixins: [sidebarHostsMixin],
 	/**
 	 * Before we navigate to a new task, we save possible edits to the task summary.
 	 *
@@ -446,9 +438,6 @@ export default {
 	data() {
 		return {
 			editingSummary: false,
-			// Tasks Board: the header row the title is moved into (TbSidebarTitle)
-			tbTitleHost: null,
-			tbFieldsHost: null,
 			editingStart: false,
 			editingDue: false,
 			loading: false,
@@ -762,12 +751,6 @@ export default {
 		subscribe('tasks:task:deleted', this.handleTaskDeletion)
 		subscribe('tasks:open-appsidebar-tab', this.openAppSidebarTab)
 		subscribe('tasks:edit-appsidebar-summary', this.editSummary)
-		// Tasks Board: the header row for the title
-		this.$nextTick(this.tbFindTitleHost)
-	},
-	updated() {
-		// Tasks Board: the header is drawn again when the sidebar opens a task
-		this.tbFindTitleHost()
 	},
 	beforeUnmount() {
 		unsubscribe('tasks:close-appsidebar', this.closeAppSidebar)
@@ -870,23 +853,6 @@ export default {
 			// a moment later, so a closing menu does not take the focus back
 			if (editing) {
 				setTimeout(() => this.$refs.tbTitle?.start([0, this.task?.summary.length ?? 0]), 150)
-			}
-		},
-
-		/**
-		 * Tasks Board: where the title goes (the name row of the sidebar header)
-		 * and where the fields of the header go (top of the details tab)
-		 */
-		tbFindTitleHost() {
-			const root = this.$el?.querySelector ? this.$el : document
-			const host = root.querySelector('.app-sidebar-header__mainname-container') || null
-			if (host !== this.tbTitleHost) {
-				this.tbTitleHost = host
-			}
-			// The fields scroll with the details tab instead of standing in the fixed header
-			const fields = root.querySelector('.tb-sidebar-fields') || null
-			if (fields !== this.tbFieldsHost) {
-				this.tbFieldsHost = fields
 			}
 		},
 

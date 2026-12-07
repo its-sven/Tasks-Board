@@ -342,18 +342,16 @@ On phones the timeline is only shown, not changed.
 
 <script>
 import { assigneeOf } from '../assignee.js'
-import { collectBoardTasks, isFiltering } from '../board.js'
 import { boardColumn, followUpDate, followUpState, hasWaitingTag } from '../waiting.js'
 import { isOverdue, shortDate } from '../dates.js'
 import { linkConflict, linkProblemText, LINK_ENDS, LINK_TYPES, linkType, linkTypeLabel, successorSentence } from '../dependencies.js'
 import { tableSubtaskFilter } from '../fold.js'
 import { tbt } from '../l10n.js'
-import { nowMixin } from '../now.js'
-import { openTask } from '../route.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { statusLabel } from '../status.js'
 import { treeRows } from '../table.js'
 import { barGeometry, dayAt, DEFAULT_SCALE, dragDays, drawnDates, groupTimelineTasks, headerCells, joinSpans, linkPath, outsideParent, rowSpan, SCALES, timelineColumns, visibleRange } from '../timeline.js'
+import { scrollerHeightMixin, viewMixin } from '../view.js'
 import TbAvatar from './TbAvatar.vue'
 import { uidToHexColor } from '../../utils/color.js'
 
@@ -367,8 +365,6 @@ import BellOutline from 'vue-material-design-icons/BellOutline.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import TimerSandEmpty from 'vue-material-design-icons/TimerSandEmpty.vue'
-
-import { mapGetters } from 'vuex'
 
 /** Colours of the states (theme variables, see theme.scss) */
 const STATUS_COLORS = {
@@ -391,24 +387,9 @@ export default {
 		TbAvatar,
 		TimerSandEmpty,
 	},
-	mixins: [nowMixin],
-	props: {
-		calendars: {
-			type: Array,
-			required: true,
-		},
-		collectionId: {
-			type: String,
-			default: null,
-		},
-		viewKey: {
-			type: String,
-			required: true,
-		},
-	},
+	mixins: [viewMixin, scrollerHeightMixin(56)],
 	data() {
 		return {
-			maxHeight: 'none',
 			drag: null,
 			// Drawing the dates of a task without dates
 			draw: null,
@@ -425,13 +406,6 @@ export default {
 		}
 	},
 	computed: {
-		...mapGetters({
-			searchQuery: 'searchQuery',
-			filter: 'filter',
-		}),
-		view() {
-			return this.$store.getters.tbView(this.viewKey)
-		},
 		scale() {
 			return SCALES[this.view.timelineScale] ? this.view.timelineScale : DEFAULT_SCALE
 		},
@@ -467,12 +441,6 @@ export default {
 		leftWidth() {
 			return this.touch ? 150 : 240 + this.columns.reduce((sum, column) => sum + column.width, 0)
 		},
-		filtering() {
-			return isFiltering(this.searchQuery, this.filter)
-		},
-		showClosed() {
-			return this.$store.getters.tbShowClosed
-		},
 		include() {
 			return tableSubtaskFilter(this.collectionId, this.showClosed)
 		},
@@ -482,17 +450,7 @@ export default {
 		 * @return {Array}
 		 */
 		roots() {
-			let tasks = collectBoardTasks({
-				calendars: this.calendars,
-				collectionId: this.collectionId,
-				cards: 'root',
-				searchQuery: this.searchQuery,
-				filter: this.filter,
-			})
-			if (!this.showClosed) {
-				tasks = tasks.filter(task => !task.closed)
-			}
-			return tasks
+			return this.viewTasks('root')
 		},
 		hiddenCount() {
 			return this.roots.filter(task => this.hiddenProjects.has(task.key)).length
@@ -683,37 +641,18 @@ export default {
 	},
 	mounted() {
 		this.updateTouch()
-		this.updateHeight()
-		window.addEventListener('resize', this.onResize)
+		window.addEventListener('resize', this.updateTouch)
 		this.$nextTick(() => this.scrollToToday(false))
 	},
 	beforeUnmount() {
-		window.removeEventListener('resize', this.onResize)
+		window.removeEventListener('resize', this.updateTouch)
 		this.stopDrag()
 		this.closeLinkMenu()
 	},
-	updated() {
-		this.updateHeight()
-	},
 	methods: {
 		tbt,
-		onResize() {
-			this.updateTouch()
-			this.updateHeight()
-		},
 		updateTouch() {
 			this.touch = window.matchMedia('(max-width: 600px), (pointer: coarse)').matches
-		},
-		updateHeight() {
-			const scroller = this.$refs.scroller
-			if (!scroller) {
-				return
-			}
-			const top = scroller.getBoundingClientRect().top
-			const value = Math.max(240, window.innerHeight - Math.max(top, 0) - 56) + 'px'
-			if (value !== this.maxHeight) {
-				this.maxHeight = value
-			}
 		},
 		/**
 		 * @param {boolean} smooth Scroll smoothly (button) or jump (first view)
@@ -917,9 +856,6 @@ export default {
 		},
 		toggleRow(task) {
 			this.$store.commit('setTbTimelineCollapsed', { keys: [task.key] })
-		},
-		openTask(task) {
-			return openTask(this, task, this.collectionId)
 		},
 		/**
 		 * The task and (when moved as a whole) everything below it

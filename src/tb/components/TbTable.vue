@@ -219,13 +219,11 @@ person and due date can be changed directly in the cell.
 
 <script>
 import TaskCheckbox from '../../components/TaskCheckbox.vue'
-import { collectBoardTasks, isFiltering, parentTask } from '../board.js'
+import { parentTask } from '../board.js'
 import { boardColumn, followUpDate, followUpState, isFollowUpDue } from '../waiting.js'
 import { dueChoices, isOverdue, shortDate } from '../dates.js'
 import { openPathKeys, tableSubtaskFilter } from '../fold.js'
 import { tbt } from '../l10n.js'
-import { nowMixin } from '../now.js'
-import { openTask } from '../route.js'
 import { priorityChoices, priorityClass, priorityGroup, priorityName } from '../priority.js'
 import { subtaskCount } from '../progress.js'
 import { sort as tbSort } from '../sort.js'
@@ -235,6 +233,7 @@ import { handleSelectClick } from '../store/selection.js'
 import { STATUS, statusChoices, statusLabel } from '../status.js'
 import { offsetAtPoint } from '../title.js'
 import { moveColumn, normalizeColumns, shownColumns, storableColumns, treeRows } from '../table.js'
+import { scrollerHeightMixin, viewMixin } from '../view.js'
 import TbAvatar from './TbAvatar.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
 import TbTableMenu from './TbTableMenu.vue'
@@ -258,7 +257,6 @@ import NoteTextOutline from 'vue-material-design-icons/NoteTextOutline.vue'
 import TimerSandEmpty from 'vue-material-design-icons/TimerSandEmpty.vue'
 
 import SortableJS from 'sortablejs'
-import { mapGetters } from 'vuex'
 
 export default {
 	name: 'TbTable',
@@ -278,42 +276,18 @@ export default {
 		TbTitleField,
 		TimerSandEmpty,
 	},
-	mixins: [nowMixin],
-	props: {
-		calendars: {
-			type: Array,
-			required: true,
-		},
-		collectionId: {
-			type: String,
-			default: null,
-		},
-		viewKey: {
-			type: String,
-			required: true,
-		},
-	},
+	mixins: [viewMixin, scrollerHeightMixin(16)],
 	data() {
 		return {
 			menu: null,
 			pendingWait: null,
 			// The name being changed in its row ({ key, selection })
 			renaming: null,
-			maxHeight: 'none',
 			// Rows closed again with the arrow while they are open for now (task.key => true)
 			keepClosed: {},
 		}
 	},
 	computed: {
-		...mapGetters({
-			searchQuery: 'searchQuery',
-			filter: 'filter',
-			sortOrder: 'sortOrder',
-			sortDirection: 'sortDirection',
-		}),
-		view() {
-			return this.$store.getters.tbView(this.viewKey)
-		},
 		allColumns() {
 			return normalizeColumns(this.$store.getters.tbPrefs.tableColumns)
 		},
@@ -328,9 +302,6 @@ export default {
 		tree() {
 			return this.view.cards !== 'all'
 		},
-		filtering() {
-			return isFiltering(this.searchQuery, this.filter)
-		},
 		/**
 		 * The task open in the sidebar and the tasks above it: closed ones are open for now
 		 *
@@ -340,24 +311,14 @@ export default {
 			return openPathKeys(this.$route.params.taskId ? this.$store.getters.getTaskByRoute(this.$route) : null)
 		},
 		rows() {
-			const showClosed = this.$store.getters.tbShowClosed
-			let tasks = collectBoardTasks({
-				calendars: this.calendars,
-				collectionId: this.collectionId,
-				cards: this.view.cards,
-				searchQuery: this.searchQuery,
-				filter: this.filter,
-			})
-			if (!showClosed) {
-				tasks = tasks.filter(task => !task.closed)
-			}
+			const tasks = this.viewTasks(this.view.cards)
 			const order = list => tbSort(list, this.sortOrder, this.sortDirection)
 			if (!this.tree) {
 				return order(tasks).map(task => ({ task, depth: 0, hasChildren: false, expanded: false, context: false }))
 			}
 			return treeRows(order(tasks), {
 				isExpanded: task => this.$store.getters.isTbTableExpanded(task.key) || this.isOpenForNow(task),
-				include: tableSubtaskFilter(this.collectionId, showClosed),
+				include: tableSubtaskFilter(this.collectionId, this.showClosed),
 				order,
 				matches: this.filtering ? task => task.matches(this.searchQuery, this.filter) : null,
 			})
@@ -413,17 +374,11 @@ export default {
 	},
 	mounted() {
 		this.setupSortable()
-		this.updateHeight()
-		window.addEventListener('resize', this.updateHeight)
 		subscribe('tb:rename-task', this.onRenameRequest)
 	},
 	beforeUnmount() {
 		unsubscribe('tb:rename-task', this.onRenameRequest)
-		window.removeEventListener('resize', this.updateHeight)
 		this.sortable?.destroy()
-	},
-	updated() {
-		this.updateHeight()
 	},
 	methods: {
 		tbt,
@@ -517,18 +472,6 @@ export default {
 			const direction = this.sortOrder === column.sort ? !this.sortDirection : false
 			this.$store.dispatch('setTbView', { key: this.viewKey, patch: { sortOrder: column.sort, sortDirection: direction } })
 		},
-		updateHeight() {
-			const scroller = this.$refs.scroller
-			if (!scroller) {
-				return
-			}
-			const top = scroller.getBoundingClientRect().top
-			const height = Math.max(240, window.innerHeight - Math.max(top, 0) - 16)
-			const value = height + 'px'
-			if (value !== this.maxHeight) {
-				this.maxHeight = value
-			}
-		},
 		/** Columns can be moved by dragging the header (not the task name) */
 		setupSortable() {
 			this.sortable?.destroy()
@@ -602,9 +545,6 @@ export default {
 				return
 			}
 			this.openTask(task)
-		},
-		openTask(task) {
-			return openTask(this, task, this.collectionId)
 		},
 		async toggleCompleted(task) {
 			try {
