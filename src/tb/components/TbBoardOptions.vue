@@ -155,6 +155,10 @@ in the header (TbClosedToggle, TbExpandToggle).
 			@update:model-value="setView({ cards: 'all' })">
 			{{ tbt('All tasks incl. subtasks') }}
 		</NcActionRadio>
+		<NcActionCheckbox :model-value="cardComment"
+			@update:model-value="$store.dispatch('setTbPrefs', { cardComment: $event })">
+			{{ tbt('Newest comment on the cards') }}
+		</NcActionCheckbox>
 		<NcActionSeparator />
 		<NcActionCaption :name="tbt('Rows')" />
 		<NcActionRadio v-for="option in laneOptions"
@@ -282,6 +286,10 @@ export default {
 		},
 		listStyle() {
 			return this.$store.getters.tbPrefs.listStyle || 'cards'
+		},
+		/** The newest comment under the board cards (default on) */
+		cardComment() {
+			return this.$store.getters.tbPrefs.cardComment !== false
 		},
 		listStyles() {
 			return [

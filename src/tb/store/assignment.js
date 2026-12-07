@@ -55,14 +55,16 @@ async function waitForSave(task) {
 /**
  * Asks the server to send a notification. The server checks the stored task.
  *
- * @param {string} type assigned or completed
+ * @param {string} type assigned, completed or comment
  * @param {object} task The task
+ * @param {object} extra More fields, e.g. { commentId } for a comment
  * @return {Promise<object|null>} The answer ({ sent, reason })
  */
-export async function requestNotification(type, task) {
+export async function requestNotification(type, task, extra = {}) {
 	try {
 		await waitForSave(task)
 		const response = await Requests.post(generateUrl('apps/' + appName + '/api/v1/board/notify'), {
+			...extra,
 			type,
 			calendarId: task.calendar.id,
 			taskUri: task.uri,

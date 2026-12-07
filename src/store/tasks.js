@@ -28,6 +28,7 @@ import { getDefaultRecurrenceRuleObject } from '../models/recurrenceRule.js'
 import SyncStatus from '../models/syncStatus.js'
 import Task from '../models/task.js'
 import { parentTask } from '../tb/board.js'
+import { removeAllComments } from '../tb/comments.js'
 import { writeLinks } from '../tb/dependencies.js'
 import { tbBeforeCreateTask } from '../tb/progress.js'
 
@@ -949,6 +950,9 @@ const actions = {
 		// Tasks Board: dependencies stay with the original
 		writeLinks(newTask.vtodo, [])
 		newTask._tbLinks = []
+		// Tasks Board: so do the comments
+		removeAllComments(newTask.vtodo)
+		newTask._tbComments = []
 		newTask.created = ICAL.Time.fromJSDate(new Date(), true)
 		newTask.dav = null
 		newTask.conflict = false

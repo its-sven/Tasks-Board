@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 <!--
 What Tasks Board adds to a row of the list (next to the date): the closed
-subtasks, a failed task, the follow-up, the dependencies and the assigned person.
+subtasks, a failed task, the comments, the follow-up, the dependencies and the
+assigned person.
 -->
 <template>
 	<span v-if="showCount && count.total"
@@ -15,6 +16,7 @@ subtasks, a failed task, the follow-up, the dependencies and the assigned person
 		{{ count.done }}/{{ count.total }}
 	</span>
 	<TbFailedBadge :task="task" />
+	<TbCommentBadge :task="task" @open="showComments" />
 	<TbFollowUpBadge :task="task" class="no-nav" />
 	<TbDependencyBadge :task="task" />
 	<TbAvatar :person="task._tbAssignee" class="tb-row-avatar" />
@@ -23,7 +25,9 @@ subtasks, a failed task, the follow-up, the dependencies and the assigned person
 <script>
 import { tbt } from '../l10n.js'
 import { subtaskCount } from '../progress.js'
+import { openComments } from '../route.js'
 import TbAvatar from './TbAvatar.vue'
+import TbCommentBadge from './TbCommentBadge.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
 import TbFailedBadge from './TbFailedBadge.vue'
 import TbFollowUpBadge from './TbFollowUpBadge.vue'
@@ -35,6 +39,7 @@ export default {
 	components: {
 		FileTreeOutline,
 		TbAvatar,
+		TbCommentBadge,
 		TbDependencyBadge,
 		TbFailedBadge,
 		TbFollowUpBadge,
@@ -57,6 +62,9 @@ export default {
 	},
 	methods: {
 		tbt,
+		showComments() {
+			openComments(this, this.task)
+		},
 	},
 }
 </script>

@@ -75,6 +75,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			{{ tbt('When someone completes a task I assigned') }}
 		</NcCheckboxRadioSwitch>
 		<NcCheckboxRadioSwitch type="switch"
+			:model-value="prefs.notifyComment !== false"
+			@update:model-value="set({ notifyComment: $event })">
+			{{ tbt('When someone comments on a task assigned to me or by me') }}
+		</NcCheckboxRadioSwitch>
+		<NcCheckboxRadioSwitch type="switch"
 			:model-value="prefs.notifyFollowUp"
 			@update:model-value="set({ notifyFollowUp: $event })">
 			{{ tbt('When a follow-up date is reached') }}

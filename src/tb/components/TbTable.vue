@@ -185,7 +185,13 @@ person and due date can be changed directly in the cell.
 									<CheckboxMarkedOutline :size="16" />
 									{{ subtaskCount(task).done }}/{{ subtaskCount(task).total }}
 								</span>
+								<TbCommentBadge :task="task" @open="openTaskComments(task)" />
 							</span>
+							<!-- Last comment -->
+							<div v-else-if="column.key === 'lastComment'" class="tb-table__last-comment">
+								<TbCommentLine v-if="task._tbComments && task._tbComments.length" :task="task" />
+								<span v-else class="tb-table__empty">–</span>
+							</div>
 							<!-- Created / modified -->
 							<span v-else-if="column.key === 'created'" class="tb-table__date">{{ formatDate(task.createdMoment) }}</span>
 							<span v-else-if="column.key === 'modified'" class="tb-table__date">{{ formatDate(task.modifiedMoment) }}</span>
@@ -232,10 +238,13 @@ import { assigneeOf } from '../assignee.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { handleSelectClick } from '../store/selection.js'
 import { STATUS, statusChoices, statusLabel } from '../status.js'
+import { openComments } from '../route.js'
 import { offsetAtPoint } from '../title.js'
 import { moveColumn, normalizeColumns, shownColumns, storableColumns, treeRows } from '../table.js'
 import { scrollerHeightMixin, viewMixin } from '../view.js'
 import TbAvatar from './TbAvatar.vue'
+import TbCommentBadge from './TbCommentBadge.vue'
+import TbCommentLine from './TbCommentLine.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
 import TbFailedBadge from './TbFailedBadge.vue'
 import TbTableMenu from './TbTableMenu.vue'
@@ -271,6 +280,8 @@ export default {
 		MenuUp,
 		NoteTextOutline,
 		TbAvatar,
+		TbCommentBadge,
+		TbCommentLine,
 		TbTableMenu,
 		TbWaitDialog,
 		TaskCheckbox,
@@ -385,6 +396,14 @@ export default {
 	},
 	methods: {
 		tbt,
+		/**
+		 * Opens a task in the sidebar at its comments
+		 *
+		 * @param {object} task The task
+		 */
+		openTaskComments(task) {
+			openComments(this, task)
+		},
 		/**
 		 * Open only because the task or one below it is open in the sidebar
 		 *
@@ -1021,6 +1040,15 @@ export default {
 		align-items: center;
 		gap: 8px;
 		color: var(--color-text-maxcontrast);
+	}
+
+	&__last-comment {
+		width: 260px;
+		max-width: 260px;
+
+		.tb-comment-line {
+			margin: 0;
+		}
 	}
 
 	&__subcount {

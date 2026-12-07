@@ -44,3 +44,23 @@ export async function openTask(vm, task, collectionId = null) {
 		await vm.$router.push(location)
 	}
 }
+
+/**
+ * Opens a task in the sidebar and scrolls to its comments
+ *
+ * @param {object} vm The component (for $route, $router, $store)
+ * @param {object} task The task
+ * @return {Promise}
+ */
+export async function openComments(vm, task) {
+	await openTask(vm, task)
+	// The sidebar may still be loading: look for the comments for up to two seconds
+	for (let i = 0; i < 20; i++) {
+		const comments = document.getElementById('tb-sidebar-comments')
+		if (comments) {
+			comments.scrollIntoView({ block: 'start', behavior: 'smooth' })
+			return
+		}
+		await new Promise(resolve => setTimeout(resolve, 100))
+	}
+}

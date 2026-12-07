@@ -50,19 +50,20 @@ class BoardController extends Controller {
 	}
 
 	/**
-	 * Sends a notification after a task was assigned or completed.
+	 * Sends a notification after a task was assigned, completed or commented.
 	 * The server checks the stored task, so nobody can send arbitrary notifications.
 	 *
-	 * @param string $type assigned or completed
+	 * @param string $type assigned, completed or comment
 	 * @param string $calendarId List id as in the app URL
 	 * @param string $taskUri File name of the task
+	 * @param string $commentId Id of the new comment (type comment)
 	 */
 	#[NoAdminRequired]
-	public function notify(string $type, string $calendarId, string $taskUri): JSONResponse {
+	public function notify(string $type, string $calendarId, string $taskUri, string $commentId = ''): JSONResponse {
 		if ($this->userId === null) {
 			return new JSONResponse(['status' => 'error', 'message' => 'not logged in'], Http::STATUS_UNAUTHORIZED);
 		}
-		return new JSONResponse(['status' => 'success', 'data' => $this->assignments->notify($this->userId, $type, $calendarId, $taskUri)]);
+		return new JSONResponse(['status' => 'success', 'data' => $this->assignments->notify($this->userId, $type, $calendarId, $taskUri, $commentId)]);
 	}
 
 	/**

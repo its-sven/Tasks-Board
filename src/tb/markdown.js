@@ -48,6 +48,29 @@ export function renderNote(text) {
 	return DOMPurify.sanitize(getRenderer().render(text || ''))
 }
 
+/**
+ * @param {string} text Plain text
+ * @return {string} HTML-escaped text
+ */
+export function escapeHtml(text) {
+	return String(text).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
+}
+
+/**
+ * Renders markdown to read only (comments): sanitized, checkboxes disabled,
+ * very long texts as plain text
+ *
+ * @param {string} text The markdown
+ * @return {string} HTML
+ */
+export function renderReadOnly(text) {
+	text = text || ''
+	if (text.length > MAX_RENDER_SIZE) {
+		return '<p>' + escapeHtml(text.slice(0, MAX_RENDER_SIZE)) + '</p>'
+	}
+	return renderNote(text).replace(/<input class="task-list-item-checkbox"/g, '<input disabled="" class="task-list-item-checkbox"')
+}
+
 /** A checklist item at the start of a line: list marker, then [ ] or [x] and text */
 const TASK_ITEM = /^((?:\s*>)*\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\](?=[ \t]+\S)/
 
@@ -110,14 +133,13 @@ export function toggleTaskItem(text, index, checked = null) {
 }
 
 /**
- * Plain-text excerpt of a note (without markdown syntax)
+ * The lines of a markdown text as plain text (without markdown syntax and empty lines)
  *
  * @param {string} text The markdown
- * @param {number} maxLength Maximum length
- * @return {string} The excerpt
+ * @return {string[]} The lines
  */
-export function noteExcerpt(text, maxLength = 120) {
-	const plain = (text || '')
+export function plainLines(text) {
+	return (text || '')
 		.replace(/```[\s\S]*?```/g, ' ')
 		.split('\n')
 		.map(line => line
@@ -131,7 +153,17 @@ export function noteExcerpt(text, maxLength = 120) {
 			.replace(/\|/g, ' ')
 			.trim())
 		.filter(line => line && !/^[-*_]{3,}$/.test(line))
-		.join(' · ')
+}
+
+/**
+ * Plain-text excerpt of a note (without markdown syntax)
+ *
+ * @param {string} text The markdown
+ * @param {number} maxLength Maximum length
+ * @return {string} The excerpt
+ */
+export function noteExcerpt(text, maxLength = 120) {
+	const plain = plainLines(text).join(' · ')
 	return plain.length > maxLength ? plain.slice(0, maxLength - 1).trimEnd() + '…' : plain
 }
 

@@ -347,6 +347,7 @@ On phones the timeline is only shown, not changed.
 
 <script>
 import { assigneeOf } from '../assignee.js'
+import { commentAuthor, commentLine, latestComment } from '../comments.js'
 import { boardColumn, followUpDate, followUpState, hasWaitingTag } from '../waiting.js'
 import { isOverdue, shortDate } from '../dates.js'
 import { linkConflict, linkProblemText, LINK_ENDS, LINK_TYPES, linkType, linkTypeLabel, successorSentence } from '../dependencies.js'
@@ -883,7 +884,12 @@ export default {
 			if (row.outside) {
 				parts.push(tbt('Outside the main task'))
 			}
-			return parts.join(' · ')
+			const latest = latestComment(row.task)
+			if (!latest) {
+				return parts.join(' · ')
+			}
+			const author = commentAuthor(latest, tbt('Other app'))
+			return parts.join(' · ') + '\n' + (author ? author + ': ' : '') + commentLine(latest.text, 200)
 		},
 		toggleRow(task) {
 			this.$store.commit('setTbTimelineCollapsed', { keys: [task.key] })

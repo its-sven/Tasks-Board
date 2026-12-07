@@ -28,6 +28,7 @@ import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
 import { matchesAssigneeFilter, readAssignee, syncAssigneePartstat } from '../tb/assignee.js'
+import { readComments } from '../tb/comments.js'
 import { readDependsOn, readLinks } from '../tb/dependencies.js'
 import { RecurValue } from '@nextcloud/calendar-js'
 import { randomUUID } from '../utils/crypto.js'
@@ -133,6 +134,8 @@ export default class Task {
 		this._tbLinks = readLinks(this.vtodo)
 		// Tasks Board: tasks this task depends on (DEPENDS-ON from other apps, RFC 9253)
 		this._tbDependsOn = readDependsOn(this.vtodo)
+		// Tasks Board: comments, newest first (COMMENT with author and time)
+		this._tbComments = readComments(this.vtodo)
 
 		// Check for RECURRENCE-ID property (this is an exception instance)
 		this._recurrenceId = this.vtodo.getFirstPropertyValue('recurrence-id')

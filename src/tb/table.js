@@ -25,6 +25,7 @@ export const TABLE_COLUMNS = Object.freeze([
 	{ key: 'tags', label: 'Tags', sort: 'tags', visible: true },
 	{ key: 'progress', label: 'Progress', sort: 'progress', visible: false },
 	{ key: 'overview', label: 'Overview', sort: null, visible: true },
+	{ key: 'lastComment', label: 'Last comment', sort: null, visible: false },
 	{ key: 'created', label: 'Created', sort: 'created', visible: false },
 	{ key: 'modified', label: 'Last modified', sort: 'modified', visible: false },
 ])

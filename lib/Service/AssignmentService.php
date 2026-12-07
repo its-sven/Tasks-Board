@@ -283,19 +283,78 @@ class AssignmentService {
 	}
 
 	/**
+	 * A comment of a task (COMMENT with X-TASKS-BOARD-ID, see src/tb/comments.js)
+	 *
+	 * @param Component $vtodo The task
+	 * @param string $commentId The id of the comment
+	 * @return array{author: string, text: string}|null
+	 */
+	public static function findComment(Component $vtodo, string $commentId): ?array {
+		if ($commentId === '') {
+			return null;
+		}
+		foreach ($vtodo->select('COMMENT') as $comment) {
+			if (isset($comment['X-TASKS-BOARD-ID']) && (string)$comment['X-TASKS-BOARD-ID'] === $commentId) {
+				return [
+					'author' => isset($comment['X-TASKS-BOARD-AUTHOR']) ? (string)$comment['X-TASKS-BOARD-AUTHOR'] : '',
+					'text' => (string)$comment->getValue(),
+				];
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Who hears of a new comment: the assigned person and whoever assigned the task, not the author
+	 *
+	 * @param array{uid: string, assignedBy: string}|null $assignee The assigned person
+	 * @param string $authorId The author of the comment
+	 * @return string[] User ids
+	 */
+	public static function commentRecipients(?array $assignee, string $authorId): array {
+		if ($assignee === null) {
+			return [];
+		}
+		$recipients = array_filter([$assignee['uid'], $assignee['assignedBy']], fn (string $uid): bool => $uid !== '' && $uid !== $authorId);
+		return array_values(array_unique($recipients));
+	}
+
+	/**
+	 * The beginning of a comment for the notification: one line, without the
+	 * common markdown marks (bold, code, links, lists, headings)
+	 *
+	 * @param string $text The comment
+	 * @return string
+	 */
+	public static function commentExcerpt(string $text): string {
+		$lines = [];
+		foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+			$line = (string)preg_replace('/^\s*(?:>\s*)*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/u', '', $line);
+			$line = (string)preg_replace('/!?\[([^\]]*)\]\([^)]*\)/u', '$1', $line);
+			$line = str_replace(['**', '__', '~~', '`'], '', $line);
+			$lines[] = $line;
+		}
+		$line = trim((string)preg_replace('/\s+/u', ' ', implode(' ', $lines)));
+		return mb_strlen($line) > 160 ? rtrim(mb_substr($line, 0, 159)) . '…' : $line;
+	}
+
+	/**
 	 * Sends a notification for a task if the stored task justifies it.
 	 *
 	 * - assigned:  the assignee gets a notification (unless they assigned themselves)
 	 * - completed: whoever assigned the task gets a notification when someone else completed it
+	 * - comment:   the assigned person and whoever assigned the task hear of a new comment
+	 *              (the comment must be in the stored task, written by the actor)
 	 *
 	 * @param string $actorId The user who made the change
-	 * @param string $type assigned or completed
+	 * @param string $type assigned, completed or comment
 	 * @param string $calendarId List id as in the app URL (of the actor)
 	 * @param string $objectUri File name of the task
+	 * @param string $commentId The new comment (type comment)
 	 * @return array{sent: bool, reason: string}
 	 */
-	public function notify(string $actorId, string $type, string $calendarId, string $objectUri): array {
-		if (!in_array($type, ['assigned', 'completed'], true)) {
+	public function notify(string $actorId, string $type, string $calendarId, string $objectUri, string $commentId = ''): array {
+		if (!in_array($type, ['assigned', 'completed', 'comment'], true)) {
 			return ['sent' => false, 'reason' => 'type'];
 		}
 		$calendar = $this->resolveCalendar($actorId, $calendarId);
@@ -310,6 +369,37 @@ class AssignmentService {
 		$taskUid = (string)$vtodo->UID;
 		$summary = isset($vtodo->SUMMARY) ? (string)$vtodo->SUMMARY : '';
 		$objectId = $this->objectId($calendar, $taskUid);
+		$params = [
+			'actor' => $actorId,
+			'summary' => mb_substr($summary, 0, 200),
+			'owner' => $calendar['owner'],
+			'calendarUri' => $calendar['uri'],
+			'calendarName' => mb_substr($calendar['displayName'], 0, 100),
+			'objectUri' => $objectUri,
+		];
+
+		if ($type === 'comment') {
+			$comment = self::findComment($vtodo, $commentId);
+			if ($comment === null || $comment['author'] !== $actorId) {
+				return ['sent' => false, 'reason' => 'comment'];
+			}
+			$sent = 0;
+			foreach (self::commentRecipients($assignee, $actorId) as $recipient) {
+				if (!$this->isMember($calendar, $recipient) || !$this->wantsNotification($recipient, 'notifyComment')) {
+					continue;
+				}
+				$notification = $this->notificationManager->createNotification();
+				$notification->setApp(Application::APP_ID)
+					->setUser($recipient)
+					->setDateTime(new \DateTime())
+					// The object id has at most 64 characters
+					->setObject('comment', md5($objectId . '/' . $commentId))
+					->setSubject('comment', $params + ['excerpt' => self::commentExcerpt($comment['text'])]);
+				$this->notificationManager->notify($notification);
+				$sent++;
+			}
+			return ['sent' => $sent > 0, 'reason' => $sent > 0 ? '' : 'nobody'];
+		}
 
 		if ($type === 'assigned') {
 			// Older notifications about this task are obsolete (e.g. someone else was assigned before)
@@ -345,14 +435,7 @@ class AssignmentService {
 			->setUser($recipient)
 			->setDateTime(new \DateTime())
 			->setObject('task', $objectId)
-			->setSubject($type, [
-				'actor' => $actorId,
-				'summary' => mb_substr($summary, 0, 200),
-				'owner' => $calendar['owner'],
-				'calendarUri' => $calendar['uri'],
-				'calendarName' => mb_substr($calendar['displayName'], 0, 100),
-				'objectUri' => $objectUri,
-			]);
+			->setSubject($type, $params);
 		$this->notificationManager->notify($notification);
 		return ['sent' => true, 'reason' => ''];
 	}

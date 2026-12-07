@@ -59,6 +59,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			{{ excerpt }}
 		</p>
 
+		<TbCommentLine v-if="showComment" :task="task" />
+
 		<div v-if="hasMeta" class="tb-card__meta">
 			<TbFailedBadge :task="task" class="tb-card__meta-item" />
 			<TbDependencyBadge v-if="waitsForOthers" :task="task" class="tb-card__meta-item" />
@@ -143,6 +145,7 @@ import { countTaskItems, noteExcerpt } from '../markdown.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { isFailed } from '../status.js'
 import TbAvatar from './TbAvatar.vue'
+import TbCommentLine from './TbCommentLine.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
 import TbFailedBadge from './TbFailedBadge.vue'
 import { handleSelectClick } from '../store/selection.js'
@@ -169,6 +172,7 @@ export default {
 		FormatListChecks,
 		NcProgressBar,
 		TbAvatar,
+		TbCommentLine,
 		TbDependencyBadge,
 		TbFailedBadge,
 		SubdirectoryArrowRight,
@@ -260,6 +264,10 @@ export default {
 		},
 		excerpt() {
 			return noteExcerpt(this.task.note, 140)
+		},
+		/** The newest comment on the card (board option, on by default) */
+		showComment() {
+			return this.$store.getters.tbPrefs.cardComment !== false && !!this.task._tbComments?.length
 		},
 		checklist() {
 			return countTaskItems(this.task.note)

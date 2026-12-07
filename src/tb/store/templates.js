@@ -11,6 +11,7 @@ import SyncStatus from '../../models/syncStatus.js'
 import Task from '../../models/task.js'
 import { randomUUID } from '../../utils/crypto.js'
 import { assigneeOf } from '../assignee.js'
+import { removeAllComments } from '../comments.js'
 import { remapLinks, writeDependsOn, writeLinks } from '../dependencies.js'
 import { tbt } from '../l10n.js'
 import { prepareTemplateCopy, resolveTemplateCalendar, setActiveTemplateId } from '../templates.js'
@@ -61,6 +62,9 @@ async function copyTree(context, { task, calendar, parent, summary, uids }, crea
 	const needs = (task._tbDependsOn || []).filter(uid => uids.has(uid)).map(uid => uids.get(uid))
 	writeDependsOn(copy.vtodo, needs)
 	copy._tbDependsOn = needs
+	// Comments belong to the template, not to the new task
+	removeAllComments(copy.vtodo)
+	copy._tbComments = []
 	copy.created = ICAL.Time.fromJSDate(new Date(), true)
 	copy.dav = null
 	copy.conflict = false
