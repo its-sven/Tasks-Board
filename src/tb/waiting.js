@@ -21,10 +21,10 @@ import ICAL from 'ical.js'
 import { ref, toRaw } from 'vue'
 
 /** Marks the reminder that holds the follow-up date (lower case: ICAL.js compares names as stored) */
-export const FOLLOW_UP_PROPERTY = 'x-tasks-board-follow-up'
+const FOLLOW_UP_PROPERTY = 'x-tasks-board-follow-up'
 
 /** Time of day of the follow-up reminder (local time) */
-export const FOLLOW_UP_HOUR = 8
+const FOLLOW_UP_HOUR = 8
 
 /** Longest allowed tag (same limit as the server) */
 const MAX_TAG_LENGTH = 100
@@ -135,7 +135,7 @@ export function hasFollowUpAlarm(task) {
  * @param {object} task The task
  * @return {moment|null} Start of that day (local time), null without a reminder
  */
-export function followUpAlarmDate(task) {
+function followUpAlarmDate(task) {
 	// task.alarms is reactive, the components inside are read without the proxy
 	// (ICAL.js compares time zones by identity)
 	for (const alarm of task.alarms || []) {

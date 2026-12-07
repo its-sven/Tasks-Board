@@ -78,6 +78,7 @@ import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import { peopleOf, UNASSIGNED } from '../tb/assignee.js'
+import { isFiltering } from '../tb/board.js'
 import { tbt } from '../tb/l10n.js'
 
 import Close from 'vue-material-design-icons/Close.vue'
@@ -108,7 +109,8 @@ export default {
 			searchQuery: 'searchQuery',
 		}),
 		isFilterActive() {
-			return this.filter.tags.length || this.searchQuery || this.filter.tbAssignees?.length
+			// Tasks Board: one check that also knows the assignee filter
+			return isFiltering(this.searchQuery, this.filter)
 		},
 		/** Tasks Board: persons that have tasks assigned in the loaded lists */
 		tbPeople() {

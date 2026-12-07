@@ -1,4 +1,4 @@
-import { cleanTitle, selectionIn, textOffset } from '../../../../src/tb/title.js'
+import { cleanTitle, textOffset } from '../../../../src/tb/title.js'
 
 import { describe, expect, it } from 'vitest'
 
@@ -13,12 +13,6 @@ describe('title - editing in place', () => {
 		expect(textOffset(element, link, 4)).toBe(12)
 		expect(textOffset(element, last, 1)).toBe(20)
 		expect(textOffset(element, document.body, 0)).toBeNull()
-		const range = document.createRange()
-		range.setStart(element.firstChild, 0)
-		range.setEnd(element.firstChild, 4)
-		document.getSelection().removeAllRanges()
-		document.getSelection().addRange(range)
-		expect(selectionIn(element)).toEqual([0, 4])
 		element.remove()
 	})
 

@@ -15,8 +15,8 @@
 
 import ICAL from 'ical.js'
 
-export const USER_PARAM = 'x-nc-userid'
-export const ASSIGNED_BY_PARAM = 'x-tasks-board-assigned-by'
+const USER_PARAM = 'x-nc-userid'
+const ASSIGNED_BY_PARAM = 'x-tasks-board-assigned-by'
 
 /** Filter value for tasks without assignee */
 export const UNASSIGNED = '__unassigned__'
@@ -121,20 +121,6 @@ export function matchesAssigneeFilter(task, filter) {
 	}
 	const assignee = assigneeOf(task)
 	return wanted.some(uid => uid === UNASSIGNED ? !assignee : assignee?.uid === uid)
-}
-
-/**
- * Initials for an avatar fallback
- *
- * @param {string} name Display name
- * @return {string}
- */
-export function initials(name) {
-	const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
-	if (!parts.length) {
-		return '?'
-	}
-	return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
 }
 
 /**

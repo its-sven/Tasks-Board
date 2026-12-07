@@ -130,11 +130,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 <script>
 import TaskCheckbox from '../../components/TaskCheckbox.vue'
-import { followUpDate, followUpState, isWaitingTagName, parentTask, priorityGroup } from '../board.js'
+import { parentTask } from '../board.js'
+import { followUpDate, followUpState, isWaitingTagName } from '../waiting.js'
 import { isOverdue, shortDate } from '../dates.js'
 import { openPathKeys } from '../fold.js'
 import { tbt } from '../l10n.js'
 import { nowMixin } from '../now.js'
+import { priorityClass, priorityGroup } from '../priority.js'
 import { subtaskCount } from '../progress.js'
 import { countTaskItems, noteExcerpt } from '../markdown.js'
 import { isTaskReadOnly } from '../store/board.js'
@@ -207,11 +209,7 @@ export default {
 			return priorityGroup(this.task)
 		},
 		priorityClass() {
-			return {
-				high: 'priority--high',
-				medium: 'priority--medium',
-				low: 'priority--low',
-			}[this.priorityGroup] || ''
+			return priorityClass(this.task)
 		},
 		parent() {
 			return this.showParent ? parentTask(this.task) : null
@@ -313,9 +311,7 @@ export default {
 			this.keepClosed = false
 			this.$store.commit('toggleTbCardExpanded', this.task.key)
 		},
-		priorityClassOf(task) {
-			return { high: 'priority--high', medium: 'priority--medium', low: 'priority--low' }[priorityGroup(task)] || ''
-		},
+		priorityClassOf: priorityClass,
 		subtaskCountOf(task) {
 			const count = subtaskCount(task)
 			return count.total ? count : null

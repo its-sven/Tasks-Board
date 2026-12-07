@@ -11,7 +11,7 @@
 import { isWaitingTagName } from './waiting.js'
 
 /** Limits (also checked by the server) */
-export const MAX_TAGS = 300
+const MAX_TAGS = 300
 export const MAX_TAG_LENGTH = 100
 
 /**

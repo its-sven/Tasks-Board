@@ -9,21 +9,17 @@
 
 import { sort as upstreamSort } from '../store/storeHelper.js'
 import { assigneeOf } from './assignee.js'
-import { boardColumn, followUpDate, followUpState, isWaitingTagName, parentTask, priorityGroup } from './board.js'
+import { parentTask } from './board.js'
+import { boardColumn, followUpDate, followUpState, isWaitingTagName } from './waiting.js'
+import { PRIORITY_GROUPS, priorityGroup } from './priority.js'
 
 import moment from '@nextcloud/moment'
-
-/** Sort orders added by Tasks Board */
-export const EXTRA_SORT_ORDERS = ['status', 'progress', 'assignee', 'calendar', 'parent', 'followUp']
 
 /** Order of the status groups (same as the board columns, active work first) */
 const STATUS_ORDER = ['inProgress', 'open', 'waiting', 'done', 'cancelled']
 
 /** Possible groupings of the list view */
 export const GROUPINGS = ['none', 'status', 'tag', 'priority', 'assignee']
-
-/** Sort orders for subtasks; 'inherit' = same as the main tasks */
-export const SUBTASK_ORDERS = ['inherit', 'manual', 'alphabetically', 'priority', 'status']
 
 /**
  * @param {object} a Task
@@ -129,7 +125,7 @@ export function groupTasks(tasks, grouping, now = moment()) {
 			.filter(group => group.tasks.length)
 	}
 	if (grouping === 'priority') {
-		return ['high', 'medium', 'low', 'none']
+		return PRIORITY_GROUPS
 			.map(group => ({ key: 'priority-' + group, type: 'priority', value: group, tasks: tasks.filter(task => priorityGroup(task) === group) }))
 			.filter(group => group.tasks.length)
 	}

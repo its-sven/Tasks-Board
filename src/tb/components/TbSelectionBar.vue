@@ -182,8 +182,11 @@ actions for all selected tasks at once.
 </template>
 
 <script>
+import { dueChoices } from '../dates.js'
 import { tbt } from '../l10n.js'
+import { priorityChoices } from '../priority.js'
 import { sortKeyForRoute } from '../sort.js'
+import { statusChoices } from '../status.js'
 import { tagOptions } from '../taglist.js'
 import { isWaitingTagName } from '../waiting.js'
 import TbAvatar from './TbAvatar.vue'
@@ -280,29 +283,13 @@ export default {
 			return this.tagsInSelection
 		},
 		columns() {
-			return [
-				{ id: 'open', label: tbt('Open') },
-				{ id: 'inProgress', label: tbt('In progress') },
-				{ id: 'waiting', label: tbt('Waiting') + ' …' },
-				{ id: 'done', label: tbt('Done') },
-				{ id: 'cancelled', label: tbt('Cancelled') },
-			]
+			return statusChoices().map(({ column, label }) => ({ id: column, label }))
 		},
 		priorities() {
-			return [
-				{ value: 1, group: 'high', label: tbt('Important (1)') },
-				{ value: 5, group: 'medium', label: tbt('Normal (5)') },
-				{ value: 9, group: 'low', label: tbt('Someday (9)') },
-				{ value: 0, group: 'none', label: tbt('No priority') },
-			]
+			return priorityChoices()
 		},
 		dueOptions() {
-			return [
-				{ days: 0, label: tbt('Today') },
-				{ days: 1, label: tbt('Tomorrow') },
-				{ days: 7, label: tbt('In a week') },
-				{ days: null, label: tbt('No due date') },
-			]
+			return dueChoices()
 		},
 		waitTask() {
 			return { summary: tbt('{count} selected', { count: this.count }), startMoment: moment.invalid(), tags: [] }

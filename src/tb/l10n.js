@@ -138,7 +138,6 @@ const translations = {
 		Start: 'Start',
 		Today: 'Heute',
 		Tomorrow: 'Morgen',
-		'In a week': 'In einer Woche',
 		'No due date': 'Kein Fälligkeitsdatum',
 		Move: 'Verschieben',
 		'Move to list': 'In Liste verschieben',

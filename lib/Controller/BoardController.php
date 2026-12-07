@@ -7,6 +7,7 @@
 namespace OCA\TasksBoard\Controller;
 
 use OCA\TasksBoard\Service\AssignmentService;
+use OCA\TasksBoard\Service\TagList;
 use OCA\TasksBoard\Service\WaitingTag;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -71,25 +72,7 @@ class BoardController extends Controller {
 		if (!is_array($tags)) {
 			return new JSONResponse(['status' => 'error', 'message' => 'tags must be a list'], Http::STATUS_BAD_REQUEST);
 		}
-		$list = [];
-		$seen = [];
-		foreach ($tags as $tag) {
-			if (!is_string($tag)) {
-				continue;
-			}
-			$tag = mb_substr(trim((string)preg_replace('/\s+/u', ' ', str_replace(',', ' ', $tag))), 0, 100);
-			$key = mb_strtolower($tag);
-			if ($tag === '' || isset($seen[$key])) {
-				continue;
-			}
-			$seen[$key] = true;
-			$list[] = $tag;
-			if (count($list) >= 300) {
-				break;
-			}
-		}
-		$this->config->setAppValue($this->appName, 'tag_list', json_encode($list, JSON_UNESCAPED_UNICODE));
-		return new JSONResponse(['status' => 'success', 'data' => $list]);
+		return new JSONResponse(['status' => 'success', 'data' => TagList::set($this->config, $tags)]);
 	}
 
 	/**

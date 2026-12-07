@@ -40,6 +40,7 @@ import { findVTODObyState } from './cdav-requests.js'
 import { detectColor, uidToHexColor } from '../utils/color.js'
 import { mapCDavObjectToCalendarObject } from '../models/calendarObject.js'
 // Tasks Board: lists the person has hidden
+import { isFiltering } from '../tb/board.js'
 import { isListHidden } from '../tb/hidden.js'
 
 const calendarModel = {
@@ -266,7 +267,8 @@ const getters = {
 				.filter(task => {
 					return task.closed === false && (!task.related || !isParentInList(task, calendar.tasks))
 				})
-			if (rootState.tasks.searchQuery || rootState.tasks.filter.tags.length || rootState.tasks.filter.tbAssignees?.length) {
+			// Tasks Board: one check that also knows the assignee filter
+			if (isFiltering(rootState.tasks.searchQuery, rootState.tasks.filter)) {
 				tasks = tasks.filter(task => {
 					if (task.matches(rootState.tasks.searchQuery, rootState.tasks.filter)) {
 						return true

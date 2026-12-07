@@ -68,6 +68,7 @@ any dates; dates that do not fit are marked red.
 <script>
 import { DEFAULT_LINK_TYPE, LINK_TYPES, linkConflict, linkProblemText, linkTypeLabel, predecessorSentence, successorSentence } from '../dependencies.js'
 import { tbt } from '../l10n.js'
+import { openTask } from '../route.js'
 
 import { showError } from '@nextcloud/dialogs'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -183,12 +184,8 @@ export default {
 				showError(tbt('Could not change the dependency.'))
 			}
 		},
-		async openTask(task) {
-			if (this.$route.params.calendarId) {
-				await this.$router.push({ name: 'calendarsTask', params: { calendarId: this.$route.params.calendarId, taskId: task.uri } })
-			} else if (this.$route.params.collectionId) {
-				await this.$router.push({ name: 'collectionsTask', params: { collectionId: this.$route.params.collectionId, taskId: task.uri } })
-			}
+		openTask(task) {
+			return openTask(this, task)
 		},
 	},
 }

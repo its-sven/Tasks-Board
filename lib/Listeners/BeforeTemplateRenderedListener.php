@@ -28,6 +28,7 @@ declare(strict_types=1);
 namespace OCA\TasksBoard\Listeners;
 
 use OCA\TasksBoard\AppInfo\Application;
+use OCA\TasksBoard\Service\TbPrefs;
 use OCP\AppFramework\Http\Events\BeforeTemplateRenderedEvent;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
@@ -80,7 +81,6 @@ class BeforeTemplateRenderedListener implements IEventListener {
 		if ($user === null) {
 			return false;
 		}
-		$prefs = json_decode((string)$this->config->getUserValue($user->getUID(), Application::APP_ID, 'various_tbPrefs', '{}'), true);
-		return !is_array($prefs) || !array_key_exists('openFromCalendar', $prefs) || $prefs['openFromCalendar'] !== false;
+		return TbPrefs::isOn(TbPrefs::get($this->config, $user->getUID()), 'openFromCalendar');
 	}
 }

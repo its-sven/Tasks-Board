@@ -75,7 +75,7 @@ class SettingsService {
 		// Tasks Board: preferences (automatic progress, inheritance) (JSON)
 		$tbPrefs = (string)$this->config->getUserValue($this->userId, $this->appName, 'various_tbPrefs', '{}');
 		// Tasks Board: fixed tag list for everyone (JSON, set by administrators)
-		$tbTagList = (string)$this->config->getAppValue($this->appName, 'tag_list', '[]');
+		$tbTagList = TagList::getJson($this->config);
 		// Tasks Board: tag that marks waiting tasks (set by administrators)
 		$tbWaitingTag = WaitingTag::get($this->config);
 		$tbWaitingTagDefault = WaitingTag::defaultTag($this->config);

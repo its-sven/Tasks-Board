@@ -74,6 +74,7 @@ import TbExpandToggle from '../tb/components/TbExpandToggle.vue'
 import TbViewSwitch from '../tb/components/TbViewSwitch.vue'
 import { tbt } from '../tb/l10n.js'
 import { currentPerson } from '../tb/store/assignment.js'
+import { collectionTaskProperties } from '../tb/board.js'
 import TbTargetListPicker from '../tb/components/TbTargetListPicker.vue'
 import TbSelectionBar from '../tb/components/TbSelectionBar.vue'
 import TbSelectionToggle from '../tb/components/TbSelectionToggle.vue'
@@ -82,7 +83,6 @@ import { showSuccess } from '@nextcloud/dialogs'
 import openNewTask from '../mixins/openNewTask.js'
 
 import { translate as t } from '@nextcloud/l10n'
-import moment from '@nextcloud/moment'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 import Plus from 'vue-material-design-icons/Plus.vue'
@@ -200,30 +200,11 @@ export default {
 		},
 
 		getAdditionalTaskProperties() {
-			const taskProperties = {}
-			// If the task is created in a collection view,
-			// set the appropriate properties.
-			if (this.$route.params.collectionId === 'starred') {
-				taskProperties.priority = 1
-			}
-			if (this.$route.params.collectionId === 'today'
-				|| this.$route.params.collectionId === 'week') {
-				taskProperties.due = moment().startOf('day').format('YYYY-MM-DDTHH:mm:ss')
-				taskProperties.allDay = this.$store.state.settings.settings.allDay
-			}
-			if (this.$route.params.collectionId === 'current') {
-				taskProperties.start = moment().format('YYYY-MM-DDTHH:mm:ss')
-			}
-			if (this.$route.params.collectionId === 'assigned') {
-				taskProperties.tbAssignee = currentPerson(this.$store.getters)
-			}
-			if (this.$route.params.collectionId === 'waiting') {
-				taskProperties.tbWaitDays = 7
-			}
-			if (this.$route.params.collectionId === 'followup') {
-				taskProperties.tbWaitDays = 0
-			}
-			return taskProperties
+			// Tasks Board: shared with the board, plus "Assigned to me", "Waiting" and "Follow-up"
+			return collectionTaskProperties(this.$route.params.collectionId, {
+				allDay: this.$store.state.settings.settings.allDay,
+				me: currentPerson(this.$store.getters),
+			})
 		},
 
 		addMultipleTasks($event) {

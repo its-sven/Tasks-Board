@@ -38,10 +38,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 </template>
 
 <script>
-import { waitingTag } from '../board.js'
+import { followUpDate, hasFollowUpAlarm, hasWaitingTag, waitingTag } from '../waiting.js'
 import { shortDate } from '../dates.js'
 import { tbt } from '../l10n.js'
-import { followUpDate, hasFollowUpAlarm, hasWaitingTag } from '../waiting.js'
 
 import moment from '@nextcloud/moment'
 import NcButton from '@nextcloud/vue/components/NcButton'

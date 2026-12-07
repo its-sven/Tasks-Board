@@ -66,9 +66,6 @@ const mutations = {
 		state.selected = selected
 		state.anchor = key
 	},
-	setTbSelectionAnchor(state, key) {
-		state.anchor = key
-	},
 	setTbSelectionMode(state, mode) {
 		state.mode = !!mode
 		if (!mode) {

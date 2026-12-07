@@ -233,10 +233,12 @@ everything below them. A click on a task opens it in the sidebar.
 import { assigneeOf } from '../assignee.js'
 import { loadCompletedTasks } from '../closed.js'
 import { shortDate } from '../dates.js'
-import { followUpDate, isWaitingTagName, priorityGroup } from '../board.js'
+import { followUpDate, isWaitingTagName } from '../waiting.js'
 import { isListHidden } from '../hidden.js'
 import { tbt } from '../l10n.js'
 import { nowMixin } from '../now.js'
+import { priorityGroup, priorityGroupLabel } from '../priority.js'
+import { statusLabel } from '../status.js'
 import {
 	attention,
 	breakdown,
@@ -442,21 +444,9 @@ export default {
 	methods: {
 		tbt,
 		stateLabel(key) {
-			return {
-				inProgress: tbt('In progress'),
-				waiting: tbt('Waiting'),
-				open: tbt('Open'),
-				overdue: tbt('Overdue'),
-			}[key]
+			return key === 'overdue' ? tbt('Overdue') : statusLabel(key)
 		},
-		priorityLabel(group) {
-			return {
-				high: tbt('Important (1–4)'),
-				medium: tbt('Normal (5)'),
-				low: tbt('Someday (6–9)'),
-				none: tbt('No priority'),
-			}[group] || group
-		},
+		priorityLabel: priorityGroupLabel,
 		setFilter(patch) {
 			this.$store.dispatch('setTbView', { key: VIEW_KEY, patch })
 		},

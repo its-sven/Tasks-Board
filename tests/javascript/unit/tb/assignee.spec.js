@@ -1,4 +1,4 @@
-import { assigneeOf, initials, matchesAssigneeFilter, peopleOf, readAssignee, UNASSIGNED, writeAssignee } from '../../../../src/tb/assignee.js'
+import { assigneeOf, matchesAssigneeFilter, peopleOf, readAssignee, UNASSIGNED, writeAssignee } from '../../../../src/tb/assignee.js'
 import { buildBoard, laneTaskDefaults } from '../../../../src/tb/board.js'
 import { applyNewTaskDefaults, DEFAULT_PREFS } from '../../../../src/tb/progress.js'
 import { groupTasks, sort } from '../../../../src/tb/sort.js'
@@ -53,7 +53,7 @@ describe('assignee - stored as ATTENDEE', () => {
 		expect(assigneeOf(again)).toMatchObject({ uid: 'max', email: 'max@example.com', assignedBy: 'admin' })
 	})
 
-	it('filters, collects people and makes initials', () => {
+	it('filters and collects people', () => {
 		const calendar = makeCalendar('work')
 		const a = makeTask(calendar, { uid: 'a' })
 		const b = makeTask(calendar, { uid: 'b' })
@@ -64,8 +64,6 @@ describe('assignee - stored as ATTENDEE', () => {
 		expect(matchesAssigneeFilter(b, { tbAssignees: [UNASSIGNED] })).toBe(true)
 		expect(b.matches('', { tags: [], tbAssignees: ['max'] })).toBe(false)
 		expect(peopleOf([a, b])).toEqual([{ uid: 'max', displayName: 'Max Muster' }])
-		expect(initials('Max Muster')).toBe('MM')
-		expect(initials('')).toBe('?')
 	})
 })
 

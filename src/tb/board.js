@@ -7,25 +7,23 @@
  * Pure helpers for the Kanban board (no store, no DOM), so they can be unit tested.
  */
 
-import { isTaskInList, isParentInList, searchSubTasks, sort } from '../store/storeHelper.js'
+import { isTaskInList, searchSubTasks, sort } from '../store/storeHelper.js'
 import { assigneeOf, isAssignedTo } from './assignee.js'
 import { isListHidden } from './hidden.js'
+import { PRIORITY_GROUPS, PRIORITY_VALUES, priorityGroup } from './priority.js'
 import { isTemplateCalendar } from './templates.js'
 
 import { getCurrentUser } from '@nextcloud/auth'
 
 import moment from '@nextcloud/moment'
 
-import { boardColumn, followUpDate, followUpState, hasWaitingTag, isWaitingTagName, setWaitingTag, startsInFuture, waitingTag } from './waiting.js'
-
-// Kept here as well, other modules import them from board.js
-export { boardColumn, followUpDate, followUpState, hasWaitingTag, isWaitingTagName, setWaitingTag, startsInFuture, waitingTag }
+import { boardColumn, followUpDate } from './waiting.js'
 
 /** Columns in display order */
 export const COLUMNS = ['open', 'inProgress', 'waiting', 'done', 'cancelled']
 
 /** Collections that can be shown as a board */
-export const BOARD_COLLECTIONS = ['all', 'current', 'starred', 'today', 'assigned']
+const BOARD_COLLECTIONS = ['all', 'current', 'starred', 'today', 'assigned']
 
 /** Collections with the button for completed tasks: those with a board, and "Week" (a list only) */
 export const CLOSED_COLLECTIONS = [...BOARD_COLLECTIONS, 'week']
@@ -36,7 +34,7 @@ export const RECENTLY_CLOSED_DAYS = 14
 /** Number of done/cancelled cards shown before "show more" */
 export const CLOSED_LIMIT = 20
 
-export const DEFAULT_VIEW = Object.freeze({
+const DEFAULT_VIEW = Object.freeze({
 	mode: 'list',
 	cards: 'root',
 	lanes: 'none',
@@ -50,7 +48,7 @@ export const DEFAULT_VIEW = Object.freeze({
  * @param {object} task The task
  * @return {moment} The moment (may be invalid)
  */
-export function closedMoment(task) {
+function closedMoment(task) {
 	if (task.completed && task.completedDateMoment.isValid()) {
 		return task.completedDateMoment
 	}
@@ -97,7 +95,7 @@ export function closedTaskInCollection(task, collectionId, now, me) {
 export function closedTasksOfCollection(calendar, collectionId, { now = moment(), me = getCurrentUser()?.uid } = {}) {
 	return Object.values(calendar.tasks).filter(task => task.closed
 		&& closedTaskInCollection(task, collectionId, now, me)
-		&& (!task.related || !isParentInList(task, calendar.tasks)))
+		&& !parentTask(task))
 }
 
 /**
@@ -127,7 +125,7 @@ export function collectBoardTasks({ calendars, collectionId = null, cards = 'roo
 					continue
 				}
 			}
-			if (rootOnly && task.related && isParentInList(task, calendar.tasks)) {
+			if (rootOnly && parentTask(task)) {
 				continue
 			}
 			if (filtering && !task.matches(searchQuery, filter) && !(rootOnly && searchSubTasks(task, searchQuery, filter))) {
@@ -151,39 +149,17 @@ export function isFiltering(searchQuery, filter) {
 }
 
 /**
- * Returns the parent task (in the same list) or null
+ * Returns the parent task (in the same list) or null.
+ * The tasks of a list are keyed by UID, so this is a lookup, not a search.
  *
  * @param {object} task The task
  * @return {object|null} The parent
  */
 export function parentTask(task) {
-	if (!task.related) {
-		return null
-	}
-	return Object.values(task.calendar.tasks).find(search => search.uid === task.related) || null
+	const tasks = task.related ? task.calendar?.tasks : null
+	const parent = tasks && Object.hasOwn(tasks, task.related) ? tasks[task.related] : null
+	return parent?.uid === task.related ? parent : null
 }
-
-/**
- * Priority group (1–4 important, 5 normal, 6–9 someday)
- *
- * @param {object} task The task
- * @return {string} 'high', 'medium', 'low' or 'none'
- */
-export function priorityGroup(task) {
-	const priority = +task.priority
-	if (priority > 0 && priority < 5) {
-		return 'high'
-	}
-	if (priority === 5) {
-		return 'medium'
-	}
-	if (priority > 5) {
-		return 'low'
-	}
-	return 'none'
-}
-
-const PRIORITY_LANES = ['high', 'medium', 'low', 'none']
 
 /**
  * Sorts the cards of one column
@@ -195,7 +171,7 @@ const PRIORITY_LANES = ['high', 'medium', 'low', 'none']
  * @param {Function} sortFn The sort function for open columns
  * @return {Array} The sorted tasks
  */
-export function sortColumn(column, tasks, sortOrder = 'default', sortDirection = false, sortFn = sort) {
+function sortColumn(column, tasks, sortOrder = 'default', sortDirection = false, sortFn = sort) {
 	if (column === 'done' || column === 'cancelled') {
 		return [...tasks].sort((a, b) => closedMoment(b).valueOf() - closedMoment(a).valueOf())
 	}
@@ -278,7 +254,7 @@ export function buildBoard(tasks, { lanes = 'none', showCancelled = false, calen
 		const order = calendars.map(calendar => 'calendar-' + calendar.id)
 		result.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
 	} else if (lanes === 'priority') {
-		result.sort((a, b) => PRIORITY_LANES.indexOf(a.group) - PRIORITY_LANES.indexOf(b.group))
+		result.sort((a, b) => PRIORITY_GROUPS.indexOf(a.group) - PRIORITY_GROUPS.indexOf(b.group))
 	} else if (lanes === 'assignee') {
 		result.sort((a, b) => {
 			if (a.type !== b.type) {
@@ -353,11 +329,41 @@ export function manualOrderChanges(tasks, task, newIndex) {
 		.filter(change => change.task.sortOrder !== change.order)
 }
 
+/**
+ * Properties of a task added in a collection, so it shows up there
+ * (header input, board): starred → important, today/week → due today,
+ * current → started now, assigned → me, waiting → follow-up in a week,
+ * follow-up → follow-up today
+ *
+ * @param {string|null} collectionId The collection
+ * @param {object} options Options
+ * @param {boolean} options.allDay Whether new dates are all-day (setting)
+ * @param {object|null} options.me The current user as assignee (see currentPerson)
+ * @param {moment} options.now The current time
+ * @return {object} Properties for the createTask action
+ */
+export function collectionTaskProperties(collectionId, { allDay = false, me = null, now = moment() } = {}) {
+	switch (collectionId) {
+	case 'starred':
+		return { priority: 1 }
+	case 'today':
+	case 'week':
+		return { due: now.clone().startOf('day').format('YYYY-MM-DDTHH:mm:ss'), allDay }
+	case 'current':
+		return { start: now.format('YYYY-MM-DDTHH:mm:ss') }
+	case 'assigned':
+		return { tbAssignee: me }
+	case 'waiting':
+		return { tbWaitDays: 7 }
+	case 'followup':
+		return { tbWaitDays: 0 }
+	default:
+		return {}
+	}
+}
+
 /** Columns in which new tasks can be added directly */
 export const ADD_COLUMNS = ['open', 'inProgress', 'waiting']
-
-/** Priority given to tasks added in a priority row */
-const LANE_PRIORITY = { high: 1, medium: 5, low: 9 }
 
 /**
  * Properties of a task added directly in a board row
@@ -376,8 +382,9 @@ export function laneTaskDefaults(lane) {
 	if (lane.type === 'parent' && lane.parentUid) {
 		defaults.related = lane.parentUid
 	}
-	if (lane.type === 'priority' && LANE_PRIORITY[lane.group]) {
-		defaults.priority = LANE_PRIORITY[lane.group]
+	// Tasks added in a priority row get its value (none: no priority)
+	if (lane.type === 'priority' && PRIORITY_VALUES[lane.group]) {
+		defaults.priority = PRIORITY_VALUES[lane.group]
 	}
 	return defaults
 }
@@ -417,10 +424,10 @@ export function parseViews(value) {
 }
 
 /** Key for settings that apply to all lists and collections (board or list) */
-export const GLOBAL_VIEW_KEY = '*'
+const GLOBAL_VIEW_KEY = '*'
 
 /** Views of a list or collection */
-export const VIEW_MODES = ['list', 'board', 'table', 'timeline']
+const VIEW_MODES = ['list', 'board', 'table', 'timeline']
 
 /**
  * Returns the view settings for a key, filled with defaults.

@@ -51,23 +51,6 @@ export function offsetAtPoint(element, x, y) {
 }
 
 /**
- * The current selection inside an element
- *
- * @param {Element} element The element with the text
- * @return {Array|null} [start, end], null without a selection inside it
- */
-export function selectionIn(element) {
-	const selection = element?.ownerDocument?.getSelection?.()
-	if (!selection || !selection.rangeCount) {
-		return null
-	}
-	const range = selection.getRangeAt(0)
-	const start = textOffset(element, range.startContainer, range.startOffset)
-	const end = textOffset(element, range.endContainer, range.endOffset)
-	return start === null || end === null ? null : [start, end]
-}
-
-/**
  * A title as it is stored: one line, no spaces around it
  *
  * @param {string} text The typed text

@@ -409,8 +409,7 @@ class ReminderService {
 			$checks[] = [$recipient, $calendar['uri'] . '_shared_by_' . $calendar['owner']];
 		}
 		foreach ($checks as [$userId, $calendarId]) {
-			$prefs = json_decode((string)$this->config->getUserValue($userId, Application::APP_ID, 'various_tbPrefs', '{}'), true);
-			$templateId = is_array($prefs) ? (string)($prefs['templateCalendarId'] ?? '') : '';
+			$templateId = (string)(TbPrefs::get($this->config, $userId)['templateCalendarId'] ?? '');
 			if ($templateId !== '') {
 				if ($templateId === $calendarId) {
 					return true;

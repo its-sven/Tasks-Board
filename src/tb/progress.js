@@ -8,6 +8,7 @@
  */
 
 import { assigneeOf, writeAssignee } from './assignee.js'
+import { loadCompletedSubtasks } from './closed.js'
 import { tbt } from './l10n.js'
 import { isWaitingTagName, waitingTag, writeFollowUpAlarm } from './waiting.js'
 
@@ -188,10 +189,8 @@ export function tbProgressPlugin(store) {
 		if (!parent || parent.closed || parent.calendar.readOnly) {
 			return
 		}
-		if (!parent.loadedCompleted) {
-			// Completed subtasks are loaded lazily, without them the progress would be wrong.
-			await store.dispatch('getTasksFromCalendar', { calendar: parent.calendar, completed: true, related: parent.uid })
-		}
+		// Completed subtasks are loaded lazily, without them the progress would be wrong.
+		await loadCompletedSubtasks(store, parent)
 		const percent = computeProgress(parent)
 		if (percent === null) {
 			return

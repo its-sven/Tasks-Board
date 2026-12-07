@@ -89,39 +89,15 @@ class AssignmentService {
 	 * @return string[] User ids
 	 */
 	public function getMemberIds(array $calendar): array {
-		$ids = [$calendar['owner'] => true];
-		$unshared = [];
-
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('principaluri', 'access')
-			->from('dav_shares')
-			->where($qb->expr()->eq('resourceid', $qb->createNamedParameter($calendar['id'])))
-			->andWhere($qb->expr()->eq('type', $qb->createNamedParameter('calendar')));
-		$result = $qb->executeQuery();
-		$groups = [];
-		while ($row = $result->fetch()) {
-			$principal = (string)$row['principaluri'];
-			if (str_starts_with($principal, 'principals/users/')) {
-				$id = rawurldecode(substr($principal, strlen('principals/users/')));
-				if ((int)$row['access'] === self::ACCESS_UNSHARED) {
-					// A user removed a group share for themselves
-					$unshared[$id] = true;
-				} else {
-					$ids[$id] = true;
-				}
-			} elseif (str_starts_with($principal, 'principals/groups/')) {
-				$groups[] = rawurldecode(substr($principal, strlen('principals/groups/')));
-			}
-		}
-		$result->closeCursor();
-
-		foreach ($groups as $groupId) {
+		$shares = self::parseShares($this->shareRows($calendar['id']));
+		$ids = [$calendar['owner'] => true] + $shares['users'];
+		foreach ($shares['groups'] as $groupId) {
 			$group = $this->groupManager->get($groupId);
 			if ($group === null) {
 				continue;
 			}
 			foreach ($group->getUsers() as $user) {
-				if (!isset($unshared[$user->getUID()])) {
+				if (!isset($shares['unshared'][$user->getUID()])) {
 					$ids[$user->getUID()] = true;
 				}
 			}
@@ -154,41 +130,58 @@ class AssignmentService {
 			return true;
 		}
 
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('principaluri', 'access')
-			->from('dav_shares')
-			->where($qb->expr()->eq('resourceid', $qb->createNamedParameter($calendar['id'])))
-			->andWhere($qb->expr()->eq('type', $qb->createNamedParameter('calendar')));
-		$result = $qb->executeQuery();
-		$groups = [];
-		$unshared = false;
-		while ($row = $result->fetch()) {
-			$principal = (string)$row['principaluri'];
-			if (str_starts_with($principal, 'principals/users/')) {
-				if (rawurldecode(substr($principal, strlen('principals/users/'))) !== $userId) {
-					continue;
-				}
-				if ((int)$row['access'] === self::ACCESS_UNSHARED) {
-					// The user removed a group share for themselves
-					$unshared = true;
-				} else {
-					$result->closeCursor();
-					return true;
-				}
-			} elseif (str_starts_with($principal, 'principals/groups/')) {
-				$groups[] = rawurldecode(substr($principal, strlen('principals/groups/')));
-			}
+		$shares = self::parseShares($this->shareRows($calendar['id']));
+		if (isset($shares['users'][$userId])) {
+			return true;
 		}
-		$result->closeCursor();
-		if ($unshared) {
+		if (isset($shares['unshared'][$userId])) {
 			return false;
 		}
-		foreach ($groups as $groupId) {
+		foreach ($shares['groups'] as $groupId) {
 			if ($this->groupManager->isInGroup($userId, $groupId)) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * The shares of a list (rows of oc_dav_shares)
+	 *
+	 * @param int $calendarId Id of the list
+	 * @return array[] Rows with principaluri and access
+	 */
+	private function shareRows(int $calendarId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('principaluri', 'access')
+			->from('dav_shares')
+			->where($qb->expr()->eq('resourceid', $qb->createNamedParameter($calendarId)))
+			->andWhere($qb->expr()->eq('type', $qb->createNamedParameter('calendar')));
+		$result = $qb->executeQuery();
+		$rows = $result->fetchAll();
+		$result->closeCursor();
+		return $rows;
+	}
+
+	/**
+	 * Who a list is shared with: users, groups, and users who removed a group share
+	 * for themselves (they keep no access through the group)
+	 *
+	 * @param array[] $rows Rows of oc_dav_shares (principaluri, access)
+	 * @return array{users: array<string, bool>, unshared: array<string, bool>, groups: string[]}
+	 */
+	public static function parseShares(array $rows): array {
+		$shares = ['users' => [], 'unshared' => [], 'groups' => []];
+		foreach ($rows as $row) {
+			$principal = (string)$row['principaluri'];
+			if (str_starts_with($principal, 'principals/users/')) {
+				$id = rawurldecode(substr($principal, strlen('principals/users/')));
+				$shares[(int)$row['access'] === self::ACCESS_UNSHARED ? 'unshared' : 'users'][$id] = true;
+			} elseif (str_starts_with($principal, 'principals/groups/')) {
+				$shares['groups'][] = rawurldecode(substr($principal, strlen('principals/groups/')));
+			}
+		}
+		return $shares;
 	}
 
 	/**
@@ -274,11 +267,7 @@ class AssignmentService {
 	 * @return bool
 	 */
 	public function wantsNotification(string $userId, string $pref): bool {
-		$prefs = json_decode((string)$this->config->getUserValue($userId, Application::APP_ID, 'various_tbPrefs', '{}'), true);
-		if (!is_array($prefs) || !array_key_exists($pref, $prefs)) {
-			return true;
-		}
-		return $prefs[$pref] !== false;
+		return TbPrefs::isOn(TbPrefs::get($this->config, $userId), $pref);
 	}
 
 	/**

@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 import MultiselectItem from '../../components/AppSidebar/MultiselectItem.vue'
 import { tbt } from '../l10n.js'
 import { nowMixin } from '../now.js'
-import { STATUS } from '../status.js'
+import { statusChoices, statusLabel } from '../status.js'
 import { boardColumn } from '../waiting.js'
 import TbWaitDialog from './TbWaitDialog.vue'
 
@@ -57,10 +57,10 @@ export default {
 	},
 	computed: {
 		options() {
-			return Object.entries(STATUS).map(([column, status]) => ({
-				displayName: tbt(status.label) + (column === 'waiting' ? ' …' : ''),
+			return statusChoices().map(({ column, label, icon }) => ({
+				displayName: label,
 				type: column,
-				icon: status.icon,
+				icon,
 				optionClass: 'tb-status-option tb-status-option--' + column,
 			}))
 		},
@@ -69,7 +69,7 @@ export default {
 		},
 		current() {
 			const option = this.options.find(entry => entry.type === this.column)
-			return option ? { ...option, displayName: tbt(STATUS[option.type].label) } : null
+			return option ? { ...option, displayName: statusLabel(option.type) } : null
 		},
 	},
 	methods: {

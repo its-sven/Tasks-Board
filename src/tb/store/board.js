@@ -7,12 +7,12 @@ import Task from '../../models/task.js'
 import client from '../../services/cdav.js'
 import Requests from '../../services/requests.js'
 import { Calendar } from '../../store/calendars.js'
-import { waitingTag, isWaitingTagName, hasWaitingTag, startsInFuture, parseViews, patchViews, viewFor } from '../board.js'
+import { parseViews, patchViews, viewFor } from '../board.js'
+import { hasFollowUpAlarm, hasWaitingTag, isWaitingTagName, setFutureStartWaits, startsInFuture, waitingTag, waitsForStart, writeFollowUpAlarm } from '../waiting.js'
 import { linkIndex, linkProblem, pushPlan, writeLinks } from '../dependencies.js'
 import { hiddenListsAfter, isListHidden, setHiddenLists } from '../hidden.js'
 import { tbt } from '../l10n.js'
 import { shiftedDates } from '../timeline.js'
-import { hasFollowUpAlarm, setFutureStartWaits, waitsForStart, writeFollowUpAlarm } from '../waiting.js'
 import { findVTODObyState } from '../../store/cdav-requests.js'
 import { splitTasks, uidOf } from '../import.js'
 import { orderedEntries } from '../navigation.js'
@@ -277,14 +277,6 @@ const mutations = {
 	},
 
 	/**
-	 * Sets or removes the follow-up reminder of a task
-	 *
-	 * @param {object} state The module state
-	 * @param {object} data Destructuring object
-	 * @param {object} data.task The task
-	 * @param {Date|moment|null} data.date The follow-up day (null: remove)
-	 */
-	/**
 	 * Sets the dependencies a task has as predecessor
 	 *
 	 * @param {object} state The module state
@@ -298,6 +290,14 @@ const mutations = {
 		task._tbLinks = links
 	},
 
+	/**
+	 * Sets or removes the follow-up reminder of a task
+	 *
+	 * @param {object} state The module state
+	 * @param {object} data Destructuring object
+	 * @param {object} data.task The task
+	 * @param {Date|moment|null} data.date The follow-up day (null: remove)
+	 */
 	tbSetFollowUp(state, { task, date }) {
 		writeFollowUpAlarm(task, date, tbt('Follow-up'))
 	},
@@ -441,6 +441,18 @@ const getters = {
 	 * @return {string[]} 'dashboard' and the collection ids
 	 */
 	tbNavigationOrder: (state, getters, rootState) => orderedEntries(rootState.collections.collections.map(collection => collection.id), getters.tbPrefs.collectionOrder),
+	/**
+	 * The entries of the navigation in order, with their collection (null for the dashboard)
+	 *
+	 * @param {object} state The module state
+	 * @param {object} getters The getters
+	 * @param {object} rootState The root state
+	 * @return {Array<{id: string, collection: (object|null)}>}
+	 */
+	tbNavigationEntries: (state, getters, rootState) => {
+		const byId = new Map(rootState.collections.collections.map(collection => [collection.id, collection]))
+		return getters.tbNavigationOrder.map(id => ({ id, collection: byId.get(id) || null }))
+	},
 	isTbTableExpanded: (state) => (key) => !!state.tableExpanded[key],
 	isTbTimelineCollapsed: (state) => (key) => !!state.timelineCollapsed[key],
 
@@ -724,13 +736,6 @@ const actions = {
 	},
 
 	/**
-	 * Changes the preferences of Tasks Board
-	 *
-	 * @param {object} context The store context
-	 * @param {object} patch The changed preferences
-	 * @return {Promise}
-	 */
-	/**
 	 * Chooses the target list for new tasks of the current list or collection
 	 *
 	 * @param {object} context The store context
@@ -852,6 +857,13 @@ const actions = {
 		}
 	},
 
+	/**
+	 * Changes the preferences of Tasks Board
+	 *
+	 * @param {object} context The store context
+	 * @param {object} patch The changed preferences
+	 * @return {Promise}
+	 */
 	async setTbPrefs(context, patch) {
 		const prefs = { ...context.getters.tbPrefs, ...patch }
 		context.commit('setSetting', { type: 'tbPrefs', value: prefs })

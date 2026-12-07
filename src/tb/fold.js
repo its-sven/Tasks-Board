@@ -10,7 +10,7 @@
  * open for now because they or a task below them is open in the sidebar.
  */
 
-import { isParentInList, isTaskInList } from '../store/storeHelper.js'
+import { isTaskInList } from '../store/storeHelper.js'
 import { CLOSED_COLLECTIONS, closedTaskInCollection, collectBoardTasks, parentTask } from './board.js'
 import { treeRows } from './table.js'
 
@@ -35,7 +35,7 @@ export function listRoots(calendars, collectionId, { showClosed = false, now = m
 	const roots = []
 	for (const calendar of calendars) {
 		for (const task of Object.values(calendar.tasks)) {
-			if (task.related && isParentInList(task, calendar.tasks)) {
+			if (parentTask(task)) {
 				continue
 			}
 			if (!collectionId) {

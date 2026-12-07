@@ -109,13 +109,18 @@ import {
 	MANUAL_COLUMNS,
 	buildBoard,
 	collectBoardTasks,
+	collectionTaskProperties,
 	effectiveLanes,
 	laneTaskDefaults,
 	manualOrderChanges,
 } from '../board.js'
 import { tbt } from '../l10n.js'
 import { nowMixin } from '../now.js'
+import { openTask } from '../route.js'
+import { priorityGroupLabel } from '../priority.js'
 import { sort as tbSort } from '../sort.js'
+import { dragOrigin, restoreDragged } from '../sortable.js'
+import { statusLabel } from '../status.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { currentPerson, currentUid, requestNotification } from '../store/assignment.js'
 import TbAvatar from './TbAvatar.vue'
@@ -274,30 +279,6 @@ export default {
 				this.cancelAdd()
 			}
 		},
-		/**
-		 * Properties for new tasks in a collection (as the header input does)
-		 *
-		 * @return {object}
-		 */
-		collectionTaskProperties() {
-			const properties = {}
-			switch (this.collectionId) {
-			case 'starred':
-				properties.priority = 1
-				break
-			case 'today':
-				properties.due = moment().startOf('day').format('YYYY-MM-DDTHH:mm:ss')
-				properties.allDay = this.$store.state.settings.settings.allDay
-				break
-			case 'current':
-				properties.start = moment().format('YYYY-MM-DDTHH:mm:ss')
-				break
-			case 'assigned':
-				properties.tbAssignee = currentPerson(this.$store.getters)
-				break
-			}
-			return properties
-		},
 		async addTask(lane, column) {
 			const summary = this.newSummary.trim()
 			if (!summary || this.addingBusy) {
@@ -310,7 +291,8 @@ export default {
 				const created = await this.$store.dispatch('createTask', {
 					summary,
 					calendar,
-					...this.collectionTaskProperties(),
+					// As the header input does
+					...collectionTaskProperties(this.collectionId, { allDay: this.$store.state.settings.settings.allDay, me: currentPerson(this.$store.getters) }),
 					...(priority && { priority }),
 					...(related && { related }),
 					...(assignee && { tbAssignee: { ...assignee, assignedBy: currentUid() } }),
@@ -338,24 +320,11 @@ export default {
 				input?.focus()
 			}
 		},
-		columnTitle(column) {
-			return {
-				open: tbt('Open'),
-				inProgress: tbt('In progress'),
-				waiting: tbt('Waiting'),
-				done: tbt('Done'),
-				cancelled: tbt('Cancelled'),
-			}[column]
-		},
+		columnTitle: statusLabel,
 		laneTitle(lane) {
 			switch (lane.type) {
 			case 'priority':
-				return {
-					high: tbt('Important (1–4)'),
-					medium: tbt('Normal (5)'),
-					low: tbt('Someday (6–9)'),
-					none: tbt('No priority'),
-				}[lane.group]
+				return priorityGroupLabel(lane.group)
 			case 'parentNone':
 				return tbt('Without main task')
 			case 'assigneeNone':
@@ -403,7 +372,7 @@ export default {
 		 * @param {object} $event The SortableJS event
 		 */
 		onChoose($event) {
-			this.dragOrigin = { item: $event.item, parent: $event.item.parentNode, next: $event.item.nextSibling }
+			this.dragOrigin = dragOrigin($event.item)
 		},
 
 		/**
@@ -456,13 +425,8 @@ export default {
 		 * @param {Element} item The dragged card
 		 */
 		restoreDrag(item) {
-			const origin = this.dragOrigin
+			restoreDragged(this.dragOrigin, item)
 			this.dragOrigin = null
-			if (origin && origin.item === item && origin.parent) {
-				origin.parent.insertBefore(item, origin.next && origin.next.parentNode === origin.parent ? origin.next : null)
-			} else {
-				item.parentNode?.removeChild(item)
-			}
 		},
 		columnCards(laneKey, column) {
 			const lane = this.board.find(lane => lane.key === laneKey)
@@ -499,18 +463,8 @@ export default {
 				showError(tbt('Could not change the task.'))
 			}
 		},
-		async openTask(task) {
-			if (this.$route.params.taskId === task.uri) {
-				return
-			}
-			if (!task.loadedCompleted) {
-				this.$store.dispatch('getTasksFromCalendar', { calendar: task.calendar, completed: true, related: task.uid })
-			}
-			if (this.$route.params.calendarId) {
-				await this.$router.push({ name: 'calendarsTask', params: { calendarId: this.$route.params.calendarId, taskId: task.uri } })
-			} else {
-				await this.$router.push({ name: 'collectionsTask', params: { collectionId: this.collectionId, taskId: task.uri } })
-			}
+		openTask(task) {
+			return openTask(this, task, this.collectionId)
 		},
 	},
 }

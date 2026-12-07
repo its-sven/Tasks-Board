@@ -23,6 +23,7 @@
 
 import Requests from '../services/requests.js'
 import { isTaskInList, searchSubTasks } from './storeHelper.js'
+import { isFiltering } from '../tb/board.js'
 
 import { generateUrl } from '@nextcloud/router'
 
@@ -55,7 +56,8 @@ const getters = {
 				let tasks = Object.values(calendar.tasks).filter(task => {
 					return isTaskInList(task, collectionId, false)
 				})
-				if (rootState.tasks.searchQuery || rootState.tasks.filter.tags.length || rootState.tasks.filter.tbAssignees?.length) {
+				// Tasks Board: one check that also knows the assignee filter
+				if (isFiltering(rootState.tasks.searchQuery, rootState.tasks.filter)) {
 					tasks = tasks.filter(task => {
 						if (task.matches(rootState.tasks.searchQuery, rootState.tasks.filter)) {
 							return true

@@ -108,7 +108,7 @@ import { mapState, mapGetters, mapActions } from 'vuex'
 
 import TbSettingsSection from '../../tb/components/TbSettingsSection.vue'
 import { tbt } from '../../tb/l10n.js'
-import { moveEntry } from '../../tb/navigation.js'
+import { DASHBOARD_ENTRY, moveEntry } from '../../tb/navigation.js'
 
 export default {
 	components: {
@@ -172,9 +172,8 @@ export default {
 		 * @return {Array}
 		 */
 		tbCollections() {
-			const byId = Object.fromEntries(this.collections.map(collection => [collection.id, collection]))
-			return this.$store.getters.tbNavigationOrder
-				.map(id => (id === 'dashboard' ? { id, displayName: tbt('Dashboard'), icon: 'ViewDashboardOutline' } : byId[id]))
+			return this.$store.getters.tbNavigationEntries
+				.map(({ id, collection }) => (id === DASHBOARD_ENTRY ? { id, displayName: tbt('Dashboard'), icon: 'ViewDashboardOutline' } : collection))
 				.filter(Boolean)
 		},
 	},

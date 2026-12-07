@@ -342,17 +342,18 @@ On phones the timeline is only shown, not changed.
 
 <script>
 import { assigneeOf } from '../assignee.js'
-import { boardColumn, collectBoardTasks, isFiltering } from '../board.js'
+import { collectBoardTasks, isFiltering } from '../board.js'
+import { boardColumn, followUpDate, followUpState, hasWaitingTag } from '../waiting.js'
 import { isOverdue, shortDate } from '../dates.js'
 import { linkConflict, linkProblemText, LINK_ENDS, LINK_TYPES, linkType, linkTypeLabel, successorSentence } from '../dependencies.js'
 import { tableSubtaskFilter } from '../fold.js'
 import { tbt } from '../l10n.js'
 import { nowMixin } from '../now.js'
+import { openTask } from '../route.js'
 import { isTaskReadOnly } from '../store/board.js'
-import { STATUS } from '../status.js'
+import { statusLabel } from '../status.js'
 import { treeRows } from '../table.js'
 import { barGeometry, dayAt, DEFAULT_SCALE, dragDays, drawnDates, groupTimelineTasks, headerCells, joinSpans, linkPath, outsideParent, rowSpan, SCALES, timelineColumns, visibleRange } from '../timeline.js'
-import { followUpDate, followUpState, hasWaitingTag } from '../waiting.js'
 import TbAvatar from './TbAvatar.vue'
 import { uidToHexColor } from '../../utils/color.js'
 
@@ -663,7 +664,7 @@ export default {
 					label = person ? (person.displayName || person.uid) : tbt('Nobody assigned')
 				} else if (this.colorBy === 'status') {
 					key = boardColumn(task, this.now)
-					label = tbt(STATUS[key].label)
+					label = statusLabel(key)
 				} else {
 					key = task.calendar.id
 					label = task.calendar.displayName
@@ -773,7 +774,7 @@ export default {
 			return isOverdue(task, this.now)
 		},
 		statusLabel(task) {
-			return tbt(STATUS[boardColumn(task, this.now)].label)
+			return statusLabel(boardColumn(task, this.now))
 		},
 		statusColor(task) {
 			return STATUS_COLORS[boardColumn(task, this.now)]
@@ -917,15 +918,8 @@ export default {
 		toggleRow(task) {
 			this.$store.commit('setTbTimelineCollapsed', { keys: [task.key] })
 		},
-		async openTask(task) {
-			if (this.$route.params.taskId === task.uri) {
-				return
-			}
-			if (this.$route.params.calendarId) {
-				await this.$router.push({ name: 'calendarsTask', params: { calendarId: this.$route.params.calendarId, taskId: task.uri } })
-			} else {
-				await this.$router.push({ name: 'collectionsTask', params: { collectionId: this.collectionId, taskId: task.uri } })
-			}
+		openTask(task) {
+			return openTask(this, task, this.collectionId)
 		},
 		/**
 		 * The task and (when moved as a whole) everything below it

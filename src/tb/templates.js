@@ -12,10 +12,10 @@
 import { ref } from 'vue'
 
 /** Names of the list that is used when no template list was chosen */
-export const TEMPLATE_LIST_NAMES = ['vorlagen', 'templates']
+const TEMPLATE_LIST_NAMES = ['vorlagen', 'templates']
 
 /** Setting value: no template list */
-export const NO_TEMPLATE_LIST = 'none'
+const NO_TEMPLATE_LIST = 'none'
 
 /** Id of the active template list (reactive, so lists update when it changes) */
 const activeTemplateId = ref(null)
@@ -45,13 +45,6 @@ export function resolveTemplateCalendar(setting, calendars) {
  */
 export function setActiveTemplateId(id) {
 	activeTemplateId.value = id || null
-}
-
-/**
- * @return {string|null} Id of the template list
- */
-export function getActiveTemplateId() {
-	return activeTemplateId.value
 }
 
 /**

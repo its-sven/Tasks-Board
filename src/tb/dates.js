@@ -9,6 +9,8 @@
  * ISO; and the one rule for overdue tasks.
  */
 
+import { tbt } from './l10n.js'
+
 import moment from '@nextcloud/moment'
 
 /**
@@ -53,4 +55,18 @@ export function isOverdue(task, now = moment()) {
 		return false
 	}
 	return task.allDay ? due.isBefore(now, 'day') : due.isBefore(now)
+}
+
+/**
+ * Quick choices for the due date (table menu, selection bar): days from today, null = none
+ *
+ * @return {Array<{days: (number|null), label: string}>}
+ */
+export function dueChoices() {
+	return [
+		{ days: 0, label: tbt('Today') },
+		{ days: 1, label: tbt('Tomorrow') },
+		{ days: 7, label: tbt('In one week') },
+		{ days: null, label: tbt('No due date') },
+	]
 }

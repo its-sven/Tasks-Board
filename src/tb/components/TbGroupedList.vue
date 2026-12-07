@@ -72,10 +72,12 @@ import DeleteCompletedModal from '../../components/DeleteCompletedModal.vue'
 import HeaderBar from '../../components/HeaderBar.vue'
 import LoadCompletedButton from '../../components/LoadCompletedButton.vue'
 import TaskDragContainer from '../../components/TaskDragContainer.vue'
-import { isParentInList, isTaskInList } from '../../store/storeHelper.js'
-import { closedTasksOfCollection, RECENTLY_CLOSED_DAYS } from '../board.js'
+import { isTaskInList } from '../../store/storeHelper.js'
+import { closedTasksOfCollection, parentTask, RECENTLY_CLOSED_DAYS } from '../board.js'
 import { tbt } from '../l10n.js'
+import { priorityGroupLabel } from '../priority.js'
 import { groupTasks } from '../sort.js'
+import { statusLabel } from '../status.js'
 import TbAvatar from './TbAvatar.vue'
 import '../../views/AppContent/task-list.scss'
 
@@ -129,7 +131,7 @@ export default {
 			const tasks = []
 			for (const calendar of this.calendars) {
 				for (const task of Object.values(calendar.tasks)) {
-					if (isTaskInList(task, this.collectionId) && (!task.related || !isParentInList(task, calendar.tasks))) {
+					if (isTaskInList(task, this.collectionId) && !parentTask(task)) {
 						tasks.push(task)
 					}
 				}
@@ -168,20 +170,9 @@ export default {
 		groupTitle(group) {
 			switch (group.type) {
 			case 'status':
-				return {
-					open: tbt('Open'),
-					inProgress: tbt('In progress'),
-					waiting: tbt('Waiting'),
-					done: tbt('Done'),
-					cancelled: tbt('Cancelled'),
-				}[group.value]
+				return statusLabel(group.value)
 			case 'priority':
-				return {
-					high: tbt('Important (1–4)'),
-					medium: tbt('Normal (5)'),
-					low: tbt('Someday (6–9)'),
-					none: tbt('No priority'),
-				}[group.value]
+				return priorityGroupLabel(group.value)
 			case 'tag':
 				return group.value
 			case 'tagNone':

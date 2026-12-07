@@ -27,6 +27,7 @@ import { isParentInList, momentToICALTime, parseString } from './storeHelper.js'
 import { getDefaultRecurrenceRuleObject } from '../models/recurrenceRule.js'
 import SyncStatus from '../models/syncStatus.js'
 import Task from '../models/task.js'
+import { parentTask } from '../tb/board.js'
 import { writeLinks } from '../tb/dependencies.js'
 import { tbBeforeCreateTask } from '../tb/progress.js'
 
@@ -294,10 +295,8 @@ const getters = {
 		 * @param {Task} task The task of which to find the parent
 		 * @return {Task} The parent task
 		 */
-		(task) => {
-			const tasks = task.calendar.tasks
-			return Object.values(tasks).find(search => search.uid === task.related) || null
-		},
+		// Tasks Board: lookup by UID instead of searching all tasks of the list (parentTask)
+		(task) => parentTask(task),
 
 	/**
 	 * Returns the current search query

@@ -219,20 +219,22 @@ person and due date can be changed directly in the cell.
 
 <script>
 import TaskCheckbox from '../../components/TaskCheckbox.vue'
-import { boardColumn, collectBoardTasks, isFiltering, parentTask, priorityGroup } from '../board.js'
-import { isOverdue, shortDate } from '../dates.js'
+import { collectBoardTasks, isFiltering, parentTask } from '../board.js'
+import { boardColumn, followUpDate, followUpState, isFollowUpDue } from '../waiting.js'
+import { dueChoices, isOverdue, shortDate } from '../dates.js'
 import { openPathKeys, tableSubtaskFilter } from '../fold.js'
 import { tbt } from '../l10n.js'
 import { nowMixin } from '../now.js'
+import { openTask } from '../route.js'
+import { priorityChoices, priorityClass, priorityGroup, priorityName } from '../priority.js'
 import { subtaskCount } from '../progress.js'
 import { sort as tbSort } from '../sort.js'
 import { assigneeOf } from '../assignee.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { handleSelectClick } from '../store/selection.js'
-import { STATUS } from '../status.js'
+import { STATUS, statusChoices, statusLabel } from '../status.js'
 import { offsetAtPoint } from '../title.js'
 import { moveColumn, normalizeColumns, shownColumns, storableColumns, treeRows } from '../table.js'
-import { followUpDate, followUpState, isFollowUpDue } from '../waiting.js'
 import TbAvatar from './TbAvatar.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
 import TbTableMenu from './TbTableMenu.vue'
@@ -257,15 +259,6 @@ import TimerSandEmpty from 'vue-material-design-icons/TimerSandEmpty.vue'
 
 import SortableJS from 'sortablejs'
 import { mapGetters } from 'vuex'
-
-const PRIORITY = {
-	high: { label: 'Important', value: 1 },
-	medium: { label: 'Normal', value: 5 },
-	low: { label: 'Someday', value: 9 },
-	none: { label: 'No priority', value: 0 },
-}
-
-const PRIORITY_COLORS = { high: 'var(--tb-prio-high)', medium: 'var(--tb-prio-medium)', low: 'var(--tb-prio-low)', none: 'var(--color-text-maxcontrast)' }
 
 export default {
 	name: 'TbTable',
@@ -392,21 +385,11 @@ export default {
 			switch (this.menu.type) {
 			case 'status': {
 				const current = boardColumn(task, this.now)
-				return Object.entries(STATUS).map(([value, status]) => ({
-					value,
-					label: tbt(status.label) + (value === 'waiting' ? ' …' : ''),
-					icon: status.icon,
-					checked: value === current,
-				}))
+				return statusChoices().map(({ column, label, icon }) => ({ value: column, label, icon, checked: column === current }))
 			}
 			case 'priority': {
 				const current = priorityGroup(task)
-				return Object.entries(PRIORITY).map(([group, priority]) => ({
-					value: priority.value,
-					label: tbt(priority.label) + (priority.value ? ' (' + priority.value + ')' : ''),
-					color: PRIORITY_COLORS[group],
-					checked: group === current,
-				}))
+				return priorityChoices().map(choice => ({ ...choice, checked: choice.group === current }))
 			}
 			case 'assignee': {
 				const current = assigneeOf(task)?.uid || null
@@ -415,12 +398,7 @@ export default {
 				return items
 			}
 			case 'due':
-				return [
-					{ value: 0, label: tbt('Today'), icon: CalendarToday },
-					{ value: 1, label: tbt('Tomorrow'), icon: CalendarToday },
-					{ value: 7, label: tbt('In one week'), icon: CalendarToday },
-					{ value: null, label: tbt('No due date'), icon: CalendarRemoveOutline },
-				]
+				return dueChoices().map(({ days, label }) => ({ value: days, label, icon: days === null ? CalendarRemoveOutline : CalendarToday }))
 			}
 			return []
 		},
@@ -473,7 +451,7 @@ export default {
 			return boardColumn(task, this.now)
 		},
 		statusLabel(task) {
-			return tbt(STATUS[this.stateOf(task)].label)
+			return statusLabel(this.stateOf(task))
 		},
 		statusIcon(task) {
 			return STATUS[this.stateOf(task)].icon
@@ -482,11 +460,9 @@ export default {
 			return priorityGroup(task)
 		},
 		priorityLabel(task) {
-			return tbt(PRIORITY[priorityGroup(task)].label)
+			return priorityName(priorityGroup(task))
 		},
-		priorityClass(task) {
-			return { high: 'priority--high', medium: 'priority--medium', low: 'priority--low' }[priorityGroup(task)] || ''
-		},
+		priorityClass,
 		assignee(task) {
 			return assigneeOf(task)
 		},
@@ -627,18 +603,8 @@ export default {
 			}
 			this.openTask(task)
 		},
-		async openTask(task) {
-			if (this.$route.params.taskId === task.uri) {
-				return
-			}
-			if (!task.loadedCompleted) {
-				this.$store.dispatch('getTasksFromCalendar', { calendar: task.calendar, completed: true, related: task.uid })
-			}
-			if (this.$route.params.calendarId) {
-				await this.$router.push({ name: 'calendarsTask', params: { calendarId: this.$route.params.calendarId, taskId: task.uri } })
-			} else {
-				await this.$router.push({ name: 'collectionsTask', params: { collectionId: this.collectionId, taskId: task.uri } })
-			}
+		openTask(task) {
+			return openTask(this, task, this.collectionId)
 		},
 		async toggleCompleted(task) {
 			try {

@@ -1,20 +1,8 @@
-import {
-	boardColumn,
-	buildBoard,
-	closedTasksOfCollection,
-	collectBoardTasks,
-	followUpState,
-	laneTaskDefaults,
-	manualOrderChanges,
-	parseViews,
-	patchViews,
-	viewFor,
-	viewKeyForRoute,
-} from '../../../../src/tb/board.js'
+import { buildBoard, closedTasksOfCollection, collectBoardTasks, collectionTaskProperties, laneTaskDefaults, manualOrderChanges, parseViews, patchViews, viewFor, viewKeyForRoute } from '../../../../src/tb/board.js'
+import { boardColumn, followUpDate, followUpState, hasFollowUpAlarm, setFutureStartWaits } from '../../../../src/tb/waiting.js'
 import tbBoard from '../../../../src/tb/store/board.js'
 import tasksModule from '../../../../src/store/tasks.js'
 import { setActiveTemplateId } from '../../../../src/tb/templates.js'
-import { followUpDate, hasFollowUpAlarm, setFutureStartWaits } from '../../../../src/tb/waiting.js'
 
 import moment from '@nextcloud/moment'
 
@@ -360,5 +348,25 @@ describe('board - closed tasks of a collection', () => {
 		} finally {
 			setActiveTemplateId(null)
 		}
+	})
+})
+
+describe('board - new tasks in collections', () => {
+	const now = moment('2026-12-07T09:30:00')
+	const me = { uid: 'me', displayName: 'Me' }
+
+	it('gives new tasks what makes them show up in the collection', () => {
+		expect(collectionTaskProperties('starred', { now })).toEqual({ priority: 1 })
+		expect(collectionTaskProperties('today', { now, allDay: true })).toEqual({ due: '2026-12-07T00:00:00', allDay: true })
+		expect(collectionTaskProperties('week', { now })).toEqual({ due: '2026-12-07T00:00:00', allDay: false })
+		expect(collectionTaskProperties('current', { now })).toEqual({ start: '2026-12-07T09:30:00' })
+		expect(collectionTaskProperties('assigned', { now, me })).toEqual({ tbAssignee: me })
+		expect(collectionTaskProperties('waiting', { now })).toEqual({ tbWaitDays: 7 })
+		expect(collectionTaskProperties('followup', { now })).toEqual({ tbWaitDays: 0 })
+	})
+
+	it('adds nothing in other collections and lists', () => {
+		expect(collectionTaskProperties('all', { now })).toEqual({})
+		expect(collectionTaskProperties(null, { now })).toEqual({})
 	})
 })

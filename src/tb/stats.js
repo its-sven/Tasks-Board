@@ -11,9 +11,10 @@
  */
 
 import { assigneeOf } from './assignee.js'
-import { boardColumn, isWaitingTagName, priorityGroup } from './board.js'
+import { parentTask } from './board.js'
+import { boardColumn, followUpDate, followUpState, isFollowUpDue, isWaitingTagName } from './waiting.js'
 import { isOverdue } from './dates.js'
-import { followUpDate, followUpState, isFollowUpDue } from './waiting.js'
+import { priorityGroup } from './priority.js'
 
 import moment from '@nextcloud/moment'
 
@@ -49,26 +50,15 @@ export function workState(task, now = moment()) {
 }
 
 /**
- * @param {object} task The task
- * @return {object|null} The parent in the same list
- */
-function parentOf(task) {
-	if (!task.related) {
-		return null
-	}
-	return Object.values(task.calendar.tasks || {}).find(other => other.uid === task.related) || null
-}
-
-/**
  * The main task at the top of a task's tree (the task itself for main tasks)
  *
  * @param {object} task The task
  * @return {object}
  */
-export function rootOf(task) {
+function rootOf(task) {
 	let current = task
 	const seen = new Set()
-	for (let parent = parentOf(current); parent && !seen.has(parent.key); parent = parentOf(current)) {
+	for (let parent = parentTask(current); parent && !seen.has(parent.key); parent = parentTask(current)) {
 		seen.add(current.key)
 		current = parent
 	}
@@ -116,7 +106,7 @@ export function dashboardTasks(calendars, templateId = null) {
  */
 export function projectOptions(tasks) {
 	return tasks
-		.filter(task => !parentOf(task) && Object.keys(task.subTasks || {}).length && task.status !== 'CANCELLED')
+		.filter(task => !parentTask(task) && Object.keys(task.subTasks || {}).length && task.status !== 'CANCELLED')
 		.sort((a, b) => a.summary.localeCompare(b.summary, undefined, { numeric: true }))
 }
 
@@ -147,7 +137,7 @@ export function filterTasks(tasks, { calendars = [], project = null, people = []
 		if (tagKeys.length && !task.tags.some(tag => tagKeys.includes(tag.toLowerCase()))) {
 			return false
 		}
-		if (rootOnly && parentOf(task)) {
+		if (rootOnly && parentTask(task)) {
 			return false
 		}
 		return true

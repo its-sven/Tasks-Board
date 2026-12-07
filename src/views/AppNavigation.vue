@@ -134,6 +134,7 @@ import TbHiddenLists from '../tb/components/TbHiddenLists.vue'
 import TbNavResizer from '../tb/components/TbNavResizer.vue'
 import { tbt } from '../tb/l10n.js'
 import { moveEntry } from '../tb/navigation.js'
+import { dragOrigin, restoreDragged } from '../tb/sortable.js'
 
 import { showError } from '@nextcloud/dialogs'
 import { translate as t } from '@nextcloud/l10n'
@@ -214,8 +215,7 @@ export default {
 		 * @return {Array} { id, collection }
 		 */
 		tbNavEntries() {
-			const byId = Object.fromEntries(this.collections.map(collection => [collection.id, collection]))
-			return this.$store.getters.tbNavigationOrder.map(id => ({ id, collection: byId[id] || null }))
+			return this.$store.getters.tbNavigationEntries
 		},
 		tbNavSortOptions() {
 			// Mouse events instead of HTML drag and drop: the collections are drop targets for tasks
@@ -414,7 +414,7 @@ export default {
 		 * @param {object} $event The SortableJS event
 		 */
 		tbNavChoose($event) {
-			this.tbNavOrigin = { item: $event.item, parent: $event.item.parentNode, next: $event.item.nextSibling }
+			this.tbNavOrigin = dragOrigin($event.item)
 		},
 		/**
 		 * Tasks Board: stores the new order of the dashboard and the collections.
@@ -423,11 +423,8 @@ export default {
 		 * @param {object} $event The SortableJS event
 		 */
 		tbNavUpdate($event) {
-			const origin = this.tbNavOrigin
+			restoreDragged(this.tbNavOrigin, $event.item, { removeOtherwise: false })
 			this.tbNavOrigin = null
-			if (origin && origin.item === $event.item && origin.parent) {
-				origin.parent.insertBefore($event.item, origin.next && origin.next.parentNode === origin.parent ? origin.next : null)
-			}
 			const order = this.tbNavEntries.map(entry => entry.id)
 			this.$store.dispatch('setTbNavigationOrder', moveEntry(order, $event.oldIndex, $event.newIndex))
 		},
