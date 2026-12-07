@@ -27,8 +27,8 @@
 import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
-import { matchesAssigneeFilter, readAssignee } from '../tb/assignee.js'
-import { readLinks } from '../tb/dependencies.js'
+import { matchesAssigneeFilter, readAssignee, syncAssigneePartstat } from '../tb/assignee.js'
+import { readDependsOn, readLinks } from '../tb/dependencies.js'
 import { RecurValue } from '@nextcloud/calendar-js'
 import { randomUUID } from '../utils/crypto.js'
 import {
@@ -131,6 +131,8 @@ export default class Task {
 		this._tbAssignee = readAssignee(this.vtodo)
 		// Tasks Board: dependencies this task has as predecessor (RFC 9253)
 		this._tbLinks = readLinks(this.vtodo)
+		// Tasks Board: tasks this task depends on (DEPENDS-ON from other apps, RFC 9253)
+		this._tbDependsOn = readDependsOn(this.vtodo)
 
 		// Check for RECURRENCE-ID property (this is an exception instance)
 		this._recurrenceId = this.vtodo.getFirstPropertyValue('recurrence-id')
@@ -425,6 +427,8 @@ export default class Task {
 		}
 		this.updateLastModified()
 		this._status = this.vtodo.getFirstPropertyValue('status')
+		// Tasks Board: the assigned person's PARTSTAT follows the status (RFC 5545, RFC 10051)
+		syncAssigneePartstat(this.vtodo)
 	}
 
 	get location() {

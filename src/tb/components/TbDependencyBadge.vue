@@ -4,7 +4,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
 <!--
-Chain icon on a task that waits for open predecessors (list, table, board).
+Chain icon on a task that waits for open predecessors or depends on open
+tasks (list, table, board).
 Red when the dates do not fit a dependency. The status does not change.
 -->
 <template>
@@ -19,7 +20,7 @@ Red when the dates do not fit a dependency. The status does not change.
 </template>
 
 <script>
-import { linkConflict, linkTypeLabel } from '../dependencies.js'
+import { DEPENDS_ON, linkConflict, linkTypeLabel } from '../dependencies.js'
 import { tbt } from '../l10n.js'
 
 import LinkVariant from 'vue-material-design-icons/LinkVariant.vue'
@@ -40,7 +41,9 @@ export default {
 			return this.$store.getters.tbPredecessors(this.task)
 		},
 		open() {
-			return this.predecessors.filter(link => !link.task.closed)
+			// Also the tasks it depends on (DEPENDS-ON from other apps)
+			const needs = this.$store.getters.tbNeeds(this.task).map(task => ({ task, type: DEPENDS_ON }))
+			return [...this.predecessors, ...needs].filter(link => !link.task.closed)
 		},
 		conflicts() {
 			return this.predecessors.filter(link => linkConflict(link.task, this.task, link.type, link.gap))

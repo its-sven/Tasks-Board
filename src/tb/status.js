@@ -24,6 +24,28 @@ export const STATUS = {
 }
 
 /**
+ * Whether a status means the task has not been started (RFC 10051 adds PENDING,
+ * the default of new tasks there; Tasks Board treats it like NEEDS-ACTION)
+ *
+ * @param {string|null} status The STATUS of the task
+ * @return {boolean}
+ */
+export function isNotStarted(status) {
+	return status === null || status === undefined || status === 'NEEDS-ACTION' || status === 'PENDING'
+}
+
+/**
+ * Whether a task failed (status FAILED from RFC 10051): shown in "Open", marked
+ * red, and kept as it is until somebody chooses another state
+ *
+ * @param {object} task The task
+ * @return {boolean}
+ */
+export function isFailed(task) {
+	return task?.status === 'FAILED' && !task.completed
+}
+
+/**
  * Translated name of a state (board column), e.g. "In progress"
  *
  * @param {string} column The state (key of STATUS)

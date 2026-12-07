@@ -60,6 +60,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 		</p>
 
 		<div v-if="hasMeta" class="tb-card__meta">
+			<TbFailedBadge :task="task" class="tb-card__meta-item" />
 			<TbDependencyBadge v-if="waitsForOthers" :task="task" class="tb-card__meta-item" />
 			<span v-if="followUp"
 				class="tb-card__meta-item"
@@ -140,8 +141,10 @@ import { priorityClass, priorityGroup } from '../priority.js'
 import { subtaskCount } from '../progress.js'
 import { countTaskItems, noteExcerpt } from '../markdown.js'
 import { isTaskReadOnly } from '../store/board.js'
+import { isFailed } from '../status.js'
 import TbAvatar from './TbAvatar.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
+import TbFailedBadge from './TbFailedBadge.vue'
 import { handleSelectClick } from '../store/selection.js'
 
 import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
@@ -167,6 +170,7 @@ export default {
 		NcProgressBar,
 		TbAvatar,
 		TbDependencyBadge,
+		TbFailedBadge,
 		SubdirectoryArrowRight,
 		TaskCheckbox,
 	},
@@ -287,10 +291,10 @@ export default {
 		},
 		/** Whether the chain icon shows (open predecessors or dates that do not fit) */
 		waitsForOthers() {
-			return !this.task.closed && this.$store.getters.tbPredecessors(this.task).length > 0
+			return !this.task.closed && (this.$store.getters.tbPredecessors(this.task).length > 0 || this.$store.getters.tbNeeds(this.task).length > 0)
 		},
 		hasMeta() {
-			return !!(this.followUp || this.dueString || this.hasSubtasks || this.showProgress || this.checklist.total || this.waitsForOthers)
+			return !!(this.followUp || this.dueString || this.hasSubtasks || this.showProgress || this.checklist.total || this.waitsForOthers || isFailed(this.task))
 		},
 	},
 	watch: {

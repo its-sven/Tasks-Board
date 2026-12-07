@@ -233,6 +233,10 @@ export function boardColumn(task, now = moment()) {
 	if (task.completed) {
 		return 'done'
 	}
+	// RFC 10051: a failed task is open again, whatever its progress
+	if (task.status === 'FAILED') {
+		return 'open'
+	}
 	if (hasWaitingTag(task) || waitsForStart(task, now)) {
 		return 'waiting'
 	}

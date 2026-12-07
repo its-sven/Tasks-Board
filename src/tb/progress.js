@@ -10,6 +10,7 @@
 import { assigneeOf, writeAssignee } from './assignee.js'
 import { loadCompletedSubtasks } from './closed.js'
 import { tbt } from './l10n.js'
+import { isNotStarted } from './status.js'
 import { isWaitingTagName, waitingTag, writeFollowUpAlarm } from './waiting.js'
 
 import moment from '@nextcloud/moment'
@@ -102,7 +103,7 @@ export function applyProgress(parent, percent) {
 		parent.setComplete(percent)
 		changed = true
 	}
-	if (percent > 0 && (parent.status === null || parent.status === 'NEEDS-ACTION')) {
+	if (percent > 0 && isNotStarted(parent.status)) {
 		parent.setStatus('IN-PROCESS')
 		changed = true
 	}

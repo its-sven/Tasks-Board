@@ -11,7 +11,7 @@ import SyncStatus from '../../models/syncStatus.js'
 import Task from '../../models/task.js'
 import { randomUUID } from '../../utils/crypto.js'
 import { assigneeOf } from '../assignee.js'
-import { remapLinks, writeLinks } from '../dependencies.js'
+import { remapLinks, writeDependsOn, writeLinks } from '../dependencies.js'
 import { tbt } from '../l10n.js'
 import { prepareTemplateCopy, resolveTemplateCalendar, setActiveTemplateId } from '../templates.js'
 import { currentUid, requestNotification } from './assignment.js'
@@ -58,6 +58,9 @@ async function copyTree(context, { task, calendar, parent, summary, uids }, crea
 	const links = remapLinks(task._tbLinks || [], uids)
 	writeLinks(copy.vtodo, links)
 	copy._tbLinks = links
+	const needs = (task._tbDependsOn || []).filter(uid => uids.has(uid)).map(uid => uids.get(uid))
+	writeDependsOn(copy.vtodo, needs)
+	copy._tbDependsOn = needs
 	copy.created = ICAL.Time.fromJSDate(new Date(), true)
 	copy.dav = null
 	copy.conflict = false

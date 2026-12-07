@@ -15,6 +15,12 @@
  *
  * Only within one project: subtasks of the same main task, or main tasks of
  * the same list. Dates are compared by day; the same day is fine.
+ *
+ * RFC 9253 also has DEPENDS-ON, written the other way round: the task that
+ * depends carries RELATED-TO;RELTYPE=DEPENDS-ON:<UID of the task it needs>,
+ * without saying which dates. Tasks Board shows these links from other apps
+ * ("depends on", dashed in the timeline) but does not move dates along them
+ * and writes only the four kinds above.
  */
 
 import { tbt } from './l10n.js'
@@ -26,6 +32,9 @@ import { toRaw } from 'vue'
 export const LINK_TYPES = Object.freeze(['FINISHTOSTART', 'STARTTOSTART', 'FINISHTOFINISH', 'STARTTOFINISH'])
 
 export const DEFAULT_LINK_TYPE = 'FINISHTOSTART'
+
+/** RELTYPE of a task that needs another one (RFC 9253 section 5) */
+export const DEPENDS_ON = 'DEPENDS-ON'
 
 /** Which end of A leads to which end of B */
 export const LINK_ENDS = Object.freeze({
@@ -60,6 +69,44 @@ export function readLinks(vtodo) {
 		}
 	}
 	return links
+}
+
+/**
+ * The tasks a task depends on (RELTYPE=DEPENDS-ON, written by other apps)
+ *
+ * @param {object} vtodo The VTODO (ICAL.js)
+ * @return {string[]} Their UIDs
+ */
+export function readDependsOn(vtodo) {
+	const uids = []
+	for (const property of toRaw(vtodo).getAllProperties('related-to')) {
+		const uid = property.getFirstValue()
+		if (String(property.getParameter('reltype') || '').toUpperCase() === DEPENDS_ON && uid && !uids.includes(String(uid))) {
+			uids.push(String(uid))
+		}
+	}
+	return uids
+}
+
+/**
+ * Replaces the DEPENDS-ON links of a task (template copies: they follow the copied tasks)
+ *
+ * @param {object} vtodo The VTODO (ICAL.js)
+ * @param {string[]} uids The UIDs of the tasks it depends on
+ */
+export function writeDependsOn(vtodo, uids) {
+	const raw = toRaw(vtodo)
+	for (const property of raw.getAllProperties('related-to')) {
+		if (String(property.getParameter('reltype') || '').toUpperCase() === DEPENDS_ON) {
+			raw.removeProperty(property)
+		}
+	}
+	for (const uid of uids) {
+		const property = new ICAL.Property('related-to')
+		property.setParameter('reltype', DEPENDS_ON)
+		property.setValue(uid)
+		raw.addProperty(property)
+	}
 }
 
 /**
@@ -182,7 +229,8 @@ export function sameProject(a, b, parentOf) {
  * The links between all tasks given, both ways
  *
  * @param {Array} tasks The tasks (links to tasks of other lists or missing tasks are left out)
- * @return {object} { successors: Map(key → [{ task, type, gap }]), predecessors: Map(key → [{ task, type, gap }]) }
+ * @return {object} { successors, predecessors: Map(key → [{ task, type, gap }]),
+ *                    needs, neededBy: Map(key → [task]) for DEPENDS-ON }
  */
 export function linkIndex(tasks) {
 	const byUid = new Map()
@@ -191,6 +239,23 @@ export function linkIndex(tasks) {
 	}
 	const successors = new Map()
 	const predecessors = new Map()
+	const needs = new Map()
+	const neededBy = new Map()
+	const add = (map, key, value) => {
+		if (!map.has(key)) {
+			map.set(key, [])
+		}
+		map.get(key).push(value)
+	}
+	for (const task of tasks) {
+		for (const uid of task._tbDependsOn || []) {
+			const other = byUid.get(task.calendar?.id + '/' + uid)
+			if (other && other.key !== task.key) {
+				add(needs, task.key, other)
+				add(neededBy, other.key, task)
+			}
+		}
+	}
 	for (const pred of tasks) {
 		for (const { type, uid, gap } of pred._tbLinks || []) {
 			const succ = byUid.get(pred.calendar?.id + '/' + uid)
@@ -207,7 +272,7 @@ export function linkIndex(tasks) {
 			predecessors.get(succ.key).push({ task: pred, type, gap })
 		}
 	}
-	return { successors, predecessors }
+	return { successors, predecessors, needs, neededBy }
 }
 
 /**
@@ -334,6 +399,7 @@ export function linkTypeLabel(type) {
 		STARTTOSTART: tbt('Start → start'),
 		FINISHTOFINISH: tbt('Finish → finish'),
 		STARTTOFINISH: tbt('Start → finish'),
+		[DEPENDS_ON]: tbt('Depends on'),
 	}[type] || type
 }
 

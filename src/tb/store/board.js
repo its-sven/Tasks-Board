@@ -12,6 +12,7 @@ import { hasFollowUpAlarm, hasWaitingTag, isWaitingTagName, setFutureStartWaits,
 import { linkIndex, linkProblem, pushPlan, writeLinks } from '../dependencies.js'
 import { hiddenListsAfter, isListHidden, setHiddenLists } from '../hidden.js'
 import { tbt } from '../l10n.js'
+import { isNotStarted } from '../status.js'
 import { shiftedDates } from '../timeline.js'
 import { findVTODObyState } from '../../store/cdav-requests.js'
 import { splitTasks, uidOf } from '../import.js'
@@ -352,6 +353,9 @@ const getters = {
 	tbLinkIndex: (state, getters, rootState, rootGetters) => linkIndex(rootGetters.getSortedCalendars.flatMap(calendar => Object.values(calendar.tasks))),
 	tbPredecessors: (state, getters) => (task) => getters.tbLinkIndex.predecessors.get(task.key) || [],
 	tbSuccessors: (state, getters) => (task) => getters.tbLinkIndex.successors.get(task.key) || [],
+	// Tasks a task depends on (DEPENDS-ON from other apps) and tasks that depend on it
+	tbNeeds: (state, getters) => (task) => getters.tbLinkIndex.needs.get(task.key) || [],
+	tbNeededBy: (state, getters) => (task) => getters.tbLinkIndex.neededBy.get(task.key) || [],
 	/**
 	 * Why a dependency from a to b is not possible (see linkProblem), null if it is
 	 *
@@ -932,7 +936,7 @@ const actions = {
 		case 'open':
 			removeWaiting()
 			reopen()
-			if (task.status !== 'NEEDS-ACTION' || task.complete !== 0) {
+			if (!isNotStarted(task.status) || task.complete !== 0) {
 				commit('setComplete', { task, complete: 0 })
 				changed = true
 			}

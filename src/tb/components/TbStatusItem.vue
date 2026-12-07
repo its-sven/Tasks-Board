@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 import MultiselectItem from '../../components/AppSidebar/MultiselectItem.vue'
 import { tbt } from '../l10n.js'
 import { nowMixin } from '../now.js'
-import { statusChoices, statusLabel } from '../status.js'
+import { isFailed, statusChoices, statusLabel } from '../status.js'
 import { boardColumn } from '../waiting.js'
 import TbWaitDialog from './TbWaitDialog.vue'
 
@@ -69,7 +69,12 @@ export default {
 		},
 		current() {
 			const option = this.options.find(entry => entry.type === this.column)
-			return option ? { ...option, displayName: statusLabel(option.type) } : null
+			if (!option) {
+				return null
+			}
+			// RFC 10051: a failed task is open, marked as failed
+			const label = statusLabel(option.type) + (isFailed(this.task) ? ' · ' + tbt('Failed') : '')
+			return { ...option, displayName: label }
 		},
 	},
 	methods: {
@@ -80,7 +85,8 @@ export default {
 				this.waitDialog = true
 				return
 			}
-			if (option.type === this.column) {
+			// "Open" on a failed task opens it again normally
+			if (option.type === this.column && !isFailed(this.task)) {
 				return
 			}
 			await this.move({ column: option.type })

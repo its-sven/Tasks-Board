@@ -16,9 +16,9 @@ any dates; dates that do not fit are marked red.
 			</div>
 			<ul v-if="part.links.length" class="tb-deps__list">
 				<li v-for="link in part.links"
-					:key="link.other.key"
+					:key="link.key"
 					class="tb-deps__item"
-					:class="{ 'tb-deps__item--conflict': link.conflict, 'tb-deps__item--closed': link.other.closed }">
+					:class="{ 'tb-deps__item--conflict': link.conflict, 'tb-deps__item--closed': link.other.closed, 'tb-deps__item--needs': link.needs }">
 					<LinkVariant :size="18" class="tb-deps__icon" />
 					<div class="tb-deps__text">
 						<button type="button"
@@ -31,7 +31,14 @@ any dates; dates that do not fit are marked red.
 							{{ link.sentence }}<template v-if="link.conflict"> · {{ tbt('The dates do not fit') }}</template>
 						</span>
 					</div>
-					<select class="tb-deps__type"
+					<!-- DEPENDS-ON from another app: shown, not changed -->
+					<span v-if="link.needs"
+						class="tb-deps__kind"
+						:title="tbt('Set in another app. Tasks Board does not move dates along it.')">
+						{{ dependsOnLabel }}
+					</span>
+					<select v-else
+						class="tb-deps__type"
 						:value="link.type"
 						:disabled="readOnly"
 						:aria-label="tbt('Kind of dependency')"
@@ -40,7 +47,7 @@ any dates; dates that do not fit are marked red.
 							{{ type.label }}
 						</option>
 					</select>
-					<NcButton v-if="!readOnly"
+					<NcButton v-if="!readOnly && !link.needs"
 						variant="tertiary"
 						size="small"
 						:aria-label="tbt('Remove the dependency')"
@@ -66,7 +73,7 @@ any dates; dates that do not fit are marked red.
 </template>
 
 <script>
-import { DEFAULT_LINK_TYPE, LINK_TYPES, linkConflict, linkProblemText, linkTypeLabel, predecessorSentence, successorSentence } from '../dependencies.js'
+import { DEFAULT_LINK_TYPE, DEPENDS_ON, LINK_TYPES, linkConflict, linkProblemText, linkTypeLabel, predecessorSentence, successorSentence } from '../dependencies.js'
 import { tbt } from '../l10n.js'
 import { openTask } from '../route.js'
 
@@ -99,6 +106,9 @@ export default {
 		types() {
 			return LINK_TYPES.map(value => ({ value, label: linkTypeLabel(value) }))
 		},
+		dependsOnLabel() {
+			return linkTypeLabel(DEPENDS_ON)
+		},
 		/**
 		 * Other tasks of the list that could be linked (same project, no loop, not yet linked)
 		 *
@@ -118,13 +128,20 @@ export default {
 					label: tbt('Waits for'),
 					addLabel: tbt('Add a predecessor…'),
 					links: this.$store.getters.tbPredecessors(this.task).map(link => ({
+						key: 'link:' + link.task.key,
 						from: link.task,
 						to: this.task,
 						other: link.task,
 						type: link.type,
 						sentence: successorSentence(link.type, link.task.summary),
 						conflict: linkConflict(link.task, this.task, link.type, link.gap),
-					})),
+					})).concat(this.$store.getters.tbNeeds(this.task).map(other => ({
+						key: 'needs:' + other.key,
+						needs: true,
+						other,
+						sentence: tbt('This task depends on it, without dates'),
+						conflict: false,
+					}))),
 					choices: this.readOnly ? [] : this.candidates.filter(other => !problem(other, this.task)).map(plain),
 				},
 				{
@@ -132,13 +149,20 @@ export default {
 					label: tbt('Then'),
 					addLabel: tbt('Add a successor…'),
 					links: this.$store.getters.tbSuccessors(this.task).map(link => ({
+						key: 'link:' + link.task.key,
 						from: this.task,
 						to: link.task,
 						other: link.task,
 						type: link.type,
 						sentence: predecessorSentence(link.type, link.task.summary),
 						conflict: linkConflict(this.task, link.task, link.type, link.gap),
-					})),
+					})).concat(this.$store.getters.tbNeededBy(this.task).map(other => ({
+						key: 'needs:' + other.key,
+						needs: true,
+						other,
+						sentence: tbt('Depends on this task, without dates'),
+						conflict: false,
+					}))),
 					choices: this.readOnly ? [] : this.candidates.filter(other => !problem(this.task, other)).map(plain),
 				},
 			]
@@ -233,6 +257,17 @@ export default {
 	&__icon {
 		flex: 0 0 auto;
 		color: var(--color-text-maxcontrast);
+	}
+
+	&__kind {
+		flex: 0 0 auto;
+		padding: 0 6px;
+		border: 1px dashed var(--color-border-dark);
+		border-radius: var(--border-radius-small, 4px);
+		color: var(--color-text-maxcontrast);
+		font-size: 12px;
+		line-height: 22px;
+		white-space: nowrap;
 	}
 
 	&__text {

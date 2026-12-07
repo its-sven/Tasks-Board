@@ -111,9 +111,9 @@ On phones the timeline is only shown, not changed.
 						<g v-for="item in links"
 							:key="item.key"
 							class="tb-timeline__link"
-							:class="{ 'tb-timeline__link--conflict': item.conflict, 'tb-timeline__link--active': linkMenu && linkMenu.key === item.key }"
+							:class="{ 'tb-timeline__link--conflict': item.conflict, 'tb-timeline__link--needs': item.needs, 'tb-timeline__link--active': linkMenu && linkMenu.key === item.key }"
 							:data-link="item.key"
-							@click="openLinkMenu(item, $event)">
+							@click="item.needs || openLinkMenu(item, $event)">
 							<title>{{ item.title }}</title>
 							<path :d="item.path" class="tb-timeline__link-hit" />
 							<path :d="item.path"
@@ -327,8 +327,13 @@ On phones the timeline is only shown, not changed.
 			<span v-if="rows.some(row => row.followUp)" class="tb-timeline__legend-entry tb-timeline__legend-entry--hint">
 				<span class="tb-timeline__followup tb-timeline__followup--legend"><BellOutline :size="14" /></span> {{ tbt('Follow-up') }}
 			</span>
-			<span v-if="links.length" class="tb-timeline__legend-entry tb-timeline__legend-entry--hint">
+			<span v-if="links.some(item => !item.needs)" class="tb-timeline__legend-entry tb-timeline__legend-entry--hint">
 				<span class="tb-timeline__legend-link" /> {{ tbt('Dependency') }}
+			</span>
+			<span v-if="links.some(item => item.needs)"
+				class="tb-timeline__legend-entry tb-timeline__legend-entry--hint"
+				:title="tbt('Set in another app. Tasks Board does not move dates along it.')">
+				<span class="tb-timeline__legend-link tb-timeline__legend-link--needs" /> {{ tbt('Depends on') }}
 			</span>
 			<span v-if="links.some(item => item.conflict)" class="tb-timeline__legend-entry tb-timeline__legend-entry--hint">
 				<span class="tb-timeline__legend-link tb-timeline__legend-link--conflict" /> {{ tbt('The dates do not fit') }}
@@ -532,9 +537,11 @@ export default {
 			return LINK_TYPES.map(value => ({ value, label: linkTypeLabel(value) }))
 		},
 		/**
-		 * The arrows of the dependencies between rows that are shown with a bar
+		 * The arrows of the dependencies between rows that are shown with a bar.
+		 * DEPENDS-ON from other apps is drawn dashed from the task that is needed
+		 * to the one that needs it (needs: true); it has no menu and no dates.
 		 *
-		 * @return {Array} [{ key, from, to, type, path, conflict, title }]
+		 * @return {Array} [{ key, from, to, type, path, conflict, needs, title }]
 		 */
 		links() {
 			if (!this.showLinks) {
@@ -569,6 +576,30 @@ export default {
 						path,
 						conflict,
 						title: row.task.summary + ' → ' + link.task.summary + ' · ' + linkTypeLabel(link.type) + (conflict ? ' · ' + tbt('The dates do not fit') : ''),
+					})
+				}
+			}
+			const drawn = new Set(result.map(item => item.from.key + '>' + item.to.key))
+			for (const [key, { row, index }] of rowOf) {
+				for (const other of this.$store.getters.tbNeededBy(row.task)) {
+					const target = rowOf.get(other.key)
+					if (!target || drawn.has(key + '>' + other.key)) {
+						continue
+					}
+					result.push({
+						key: 'needs:' + key + '>' + other.key,
+						from: row.task,
+						to: other,
+						type: null,
+						path: linkPath(
+							{ x: this.anchorX(row, 'end'), y: this.rowY(index), out: 1 },
+							{ x: this.anchorX(target.row, 'start'), y: this.rowY(target.index), entry: 1 },
+							10,
+							this.rowHeight,
+						),
+						conflict: false,
+						needs: true,
+						title: other.summary + ' · ' + tbt('Depends on') + ': ' + row.task.summary + ' · ' + tbt('Set in another app. Tasks Board does not move dates along it.'),
 					})
 				}
 			}
@@ -1641,6 +1672,15 @@ export default {
 		&--conflict:hover .tb-timeline__link-line {
 			stroke: var(--tb-viz-overdue);
 		}
+
+		// DEPENDS-ON from other apps: dashed, no menu
+		&--needs {
+			cursor: default;
+
+			.tb-timeline__link-line {
+				stroke-dasharray: 5 4;
+			}
+		}
 	}
 
 	&__link-line {
@@ -1839,6 +1879,10 @@ export default {
 			&::after {
 				border-left-color: var(--tb-viz-overdue);
 			}
+		}
+
+		&--needs {
+			border-top-style: dashed;
 		}
 	}
 

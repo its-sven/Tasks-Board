@@ -152,6 +152,7 @@ person and due date can be changed directly in the cell.
 									<component :is="statusIcon(task)" :size="16" />
 									{{ statusLabel(task) }}
 								</span>
+								<TbFailedBadge :task="task" />
 							</button>
 							<!-- Priority -->
 							<button v-else-if="column.key === 'priority'"
@@ -236,6 +237,7 @@ import { moveColumn, normalizeColumns, shownColumns, storableColumns, treeRows }
 import { scrollerHeightMixin, viewMixin } from '../view.js'
 import TbAvatar from './TbAvatar.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
+import TbFailedBadge from './TbFailedBadge.vue'
 import TbTableMenu from './TbTableMenu.vue'
 import TbTitleField from './TbTitleField.vue'
 import TbWaitDialog from './TbWaitDialog.vue'
@@ -273,6 +275,7 @@ export default {
 		TbWaitDialog,
 		TaskCheckbox,
 		TbDependencyBadge,
+		TbFailedBadge,
 		TbTitleField,
 		TimerSandEmpty,
 	},

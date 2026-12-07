@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 <!--
 What Tasks Board adds to a row of the list (next to the date): the closed
-subtasks, the follow-up, the dependencies and the assigned person.
+subtasks, a failed task, the follow-up, the dependencies and the assigned person.
 -->
 <template>
 	<span v-if="showCount && count.total"
@@ -14,6 +14,7 @@ subtasks, the follow-up, the dependencies and the assigned person.
 		<FileTreeOutline :size="16" />
 		{{ count.done }}/{{ count.total }}
 	</span>
+	<TbFailedBadge :task="task" />
 	<TbFollowUpBadge :task="task" class="no-nav" />
 	<TbDependencyBadge :task="task" />
 	<TbAvatar :person="task._tbAssignee" class="tb-row-avatar" />
@@ -24,6 +25,7 @@ import { tbt } from '../l10n.js'
 import { subtaskCount } from '../progress.js'
 import TbAvatar from './TbAvatar.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
+import TbFailedBadge from './TbFailedBadge.vue'
 import TbFollowUpBadge from './TbFollowUpBadge.vue'
 
 import FileTreeOutline from 'vue-material-design-icons/FileTreeOutline.vue'
@@ -34,6 +36,7 @@ export default {
 		FileTreeOutline,
 		TbAvatar,
 		TbDependencyBadge,
+		TbFailedBadge,
 		TbFollowUpBadge,
 	},
 	props: {
