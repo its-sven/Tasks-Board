@@ -33,11 +33,11 @@ Everything the Tasks app does (lists, subtasks, smart collections, start and due
 **Views**
 
 * **Board** (Kanban) with the columns Open, In progress, Waiting and Done (and Cancelled). Drag cards between columns, sort them by hand, show rows per priority, list, main task, tag or person, open subtasks on the card.
-* **Table** with columns you can show, hide, move and sort (title, person, start, due, follow-up, list, main task, status, priority, tags, progress, overview, created, last modified). Main tasks open like a tree with their subtasks below them. Status, priority, person and due date can be changed right in the cell.
+* **Table** with columns you can show, hide, move and sort (title, person, start, due, follow-up, list, main task, status, priority, tags, progress, overview, last comment, created, last modified). Main tasks open like a tree with their subtasks below them. Status, priority, person and due date can be changed right in the cell.
 * **Timeline** with main tasks and their subtasks as bars from the start to the due date, in lists and collections. Drag a bar to move it (a main task takes its subtasks along) or its ends to change start or due; a task with one date is a point, a main task without dates spans its subtasks, a subtask outside its main task is marked. Draw the dates of a task without dates on its row, drag the bell to move a follow-up. **Dependencies** in four kinds (finish → start, start → start, finish → finish, start → finish) within a project: drag from the dot at the end of a bar to another bar, arrows show them (red when the dates do not fit), moving a bar moves dependent tasks along. Scale week, month or quarter, colour by list, person or status, rows grouped by list or person, columns for start, due, status, progress and person; single projects and tasks without dates can be hidden. On phones it is only shown.
 * **Dashboard** with the current state, the distribution per person, list, project, priority and tag, the history of the last 12 weeks and the tasks that need attention (overdue, follow-up due, next follow-ups, nobody assigned, important but untouched for two weeks). Filters for lists, project, persons and tags.
 * **Titles edited where they are shown:** a click on the name in the list or the table changes it right there, the sidebar shows the whole title and edits it in place; F2 and "Rename" in the menu do the same.
-* **Dependencies** also in the sidebar ("Waits for" and "Then", with what each kind means) and as a chain icon in the list, the table and the board. Stored as in RFC 9253 (RELATED-TO with RELTYPE in the predecessor).
+* **Dependencies** also in the sidebar ("Waits for" and "Then", with what each kind means) and as a chain icon in the list, the table and the board. Stored as in RFC 9253 (RELATED-TO with RELTYPE in the predecessor). "Depends on" links that other apps store (RFC 9253 DEPENDS-ON) show as well, dashed in the timeline; Tasks Board does not move dates along them.
 * **List** as cards or compact rows, collapsible subtasks (one button in the header opens or closes all of them, also in the table), more sort orders (status, progress, person, list, main task), a separate order for subtasks and grouping by status, tag or priority.
 * **One button** in the header shows or hides completed and cancelled tasks (including subtasks) in all three views, in lists and collections.
 
@@ -46,7 +46,7 @@ Everything the Tasks app does (lists, subtasks, smart collections, start and due
 * **Live updates:** changes by others, from another window or from a CalDAV client appear without reloading. Lists that are new, shared with you, deleted or no longer shared show up or disappear as well. If the Nextcloud app Client Push (notify_push) is installed, changes in shared lists appear right away, otherwise within 30 seconds.
 * **Lists for a group:** create a list and share it with a group in one step.
 * **Assign tasks** to one person who has access to the list (owner and everyone it is shared with, also via groups). Collection "Assigned to me", sorting, grouping, board rows and filter by person.
-* **Notifications** when a task is assigned to you, when a task you assigned is completed, when a follow-up date is reached and when a task is due today. Each kind can be switched off.
+* **Notifications** when a task is assigned to you, when a task you assigned is completed, when someone comments on a task assigned to you or by you, when a follow-up date is reached and when a task is due today. Each kind can be switched off.
 * **Hide lists** you do not use for tasks, for example calendars that can hold tasks but only have appointments (in the menu of a list or with the switches in the settings): they are folded at the bottom of the navigation and left out of the collections, the overview and the dashboard widget.
 * **Waiting and follow-up:** a task waits when it has the waiting tag (or, switchable, when it starts in the future). The follow-up date is a reminder in the task, so start and due date stay the plan and apps on the phone remind you as well. Collections "Waiting" and "Follow-up due", a dialog to pick the follow-up date, a column in the table, a bell on the timeline and a notification when it is reached.
 * **Fixed tag list** that is suggested to everyone first. Tags that are not in the list are marked.
@@ -55,9 +55,11 @@ Everything the Tasks app does (lists, subtasks, smart collections, start and due
 
 * **Templates:** a template list holds tasks with subtasks, "Create from template" copies them into any list.
 * **Import** of an iCalendar file (.ics) into a list, for example the export of another list, with all information.
-* **Five states everywhere:** Open, In progress, Waiting, Done and Cancelled in the sidebar, board and table.
+* **Five states everywhere:** Open, In progress, Waiting, Done and Cancelled in the sidebar, board and table. Tasks that another app marks as pending count as open; failed ones stay open with a red mark until you choose another state. The assigned person's participation status follows the task (in process, completed).
 * **Multi-select** with actions for all selected tasks (complete or reopen, status, person, tags, priority, due date, move to another list).
 * **Notes editor** with a Markdown toolbar and checklists you can tick off directly in the sidebar.
+* **Comments** below the notes for short status updates, with author and time. They are stored in the task itself (iCalendar COMMENT), so other apps show them too; only the author can change or remove a comment. The newest comment shows on the board card (board option), a speech bubble with the number of comments in the list and the table.
+* **Preview when pointing at symbols:** rest the mouse on the note, checklist, subtasks, comments, dependency, follow-up, date, person, progress or reminder symbol of a row or card and a small window shows the content; it closes when you move away, drag or press Esc and can be switched off in the settings. Not on touch screens.
 * **Automatic progress** of main tasks from their subtasks; new subtasks take over priority, tags and person of the main task.
 * **Keyboard shortcuts** (press `?` in the app), navigation and sidebar you can resize and collapse, collections in your own order, light and dark theme.
 
@@ -116,7 +118,7 @@ The package is created in `build/artifacts/appstore/tasks_board.tar.gz`. Buildin
 
 All settings are under »Tasks settings« at the bottom of the navigation:
 
-* **For everyone:** automatic progress, notifications, template list, view options.
+* **For everyone:** automatic progress, notifications (also for comments), the preview when pointing at symbols, template list, view options.
 * **For administrators:** the fixed tag list and the waiting tag. Without a setting the waiting tag is `wartet` on instances whose default language is German and `waiting` otherwise.
 
 The follow-up and due-today reminders are sent by a background job (hourly). Make sure the Nextcloud background jobs run via cron. A reminder disappears as soon as its task is completed, cancelled or deleted, in any app. The job reads a task again only when it changed (with a memory cache such as Redis). If a single task takes longer than 60 seconds, the run stops there, the Nextcloud log names the task (`Reminders stopped while reading task …`) and it is skipped until it changes. For administrators:
