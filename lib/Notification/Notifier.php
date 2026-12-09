@@ -12,6 +12,7 @@ use OCP\IUserManager;
 use OCP\Notification\INotification;
 use OCP\Notification\INotifier;
 use OCP\Notification\UnknownNotificationException;
+use OCP\ServerVersion;
 
 /**
  * Texts and links of the Tasks Board notifications (assigned, completed, comment, follow-up, due today)
@@ -42,7 +43,26 @@ class Notifier implements INotifier {
 	public function __construct(
 		private IURLGenerator $urlGenerator,
 		private IUserManager $userManager,
+		private ServerVersion $serverVersion,
 	) {
+	}
+
+	/**
+	 * Whether a link on the notification makes its push to the mobile apps loop forever
+	 *
+	 * The Notifications app of Nextcloud 34.0.6 and 35.0.3 puts links shorter than 128 characters
+	 * into the push to the mobile apps, which may only have 200 bytes. With the link to a task there is
+	 * no room left for the subject, and shortening it never ends (issue #1, fixed in
+	 * nextcloud/notifications#3607 for 34.0.7 and 35.0.4).
+	 *
+	 * @param int[] $version Major, minor and patch version of Nextcloud
+	 */
+	public static function linkBreaksPush(array $version): bool {
+		return in_array(array_slice($version, 0, 3), [[34, 0, 6], [35, 0, 3]], true);
+	}
+
+	protected function linkOnTaskName(): bool {
+		return self::linkBreaksPush($this->serverVersion->getVersion());
 	}
 
 	public function getID(): string {
@@ -74,6 +94,15 @@ class Notifier implements INotifier {
 				'name' => $summary !== '' ? $summary : '…',
 			],
 		];
+
+		// Link to the task, as the recipient sees the list (own or shared). Where a link on the
+		// notification breaks the push to the mobile apps, the task name in the text carries it.
+		$link = $this->taskLink($notification->getUser(), $params);
+		if ($link !== '' && $this->linkOnTaskName()) {
+			$richParams['task']['link'] = $link;
+		} elseif ($link !== '') {
+			$notification->setLink($link);
+		}
 		if (!in_array($subject, ['followup', 'due'], true)) {
 			$richParams['actor'] = [
 				'type' => 'user',
@@ -99,16 +128,25 @@ class Notifier implements INotifier {
 			$notification->setParsedMessage(implode("\n", $lines));
 		}
 
-		// Link to the task, as the recipient sees the list (own or shared)
+		$notification->setIcon($this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(Application::APP_ID, 'app-dark.svg')));
+		return $notification;
+	}
+
+	/**
+	 * Link to the task, as the recipient sees the list (own or shared)
+	 *
+	 * @param array $params Subject parameters of the notification
+	 * @return string Empty without list or task
+	 */
+	private function taskLink(string $recipient, array $params): string {
 		$owner = (string)($params['owner'] ?? '');
 		$calendarUri = (string)($params['calendarUri'] ?? '');
 		$objectUri = (string)($params['objectUri'] ?? '');
-		if ($calendarUri !== '' && $objectUri !== '') {
-			$calendarId = $notification->getUser() === $owner ? $calendarUri : $calendarUri . '_shared_by_' . $owner;
-			$notification->setLink($this->urlGenerator->linkToRouteAbsolute(Application::APP_ID . '.page.index')
-				. 'calendars/' . rawurlencode($calendarId) . '/tasks/' . rawurlencode($objectUri));
+		if ($calendarUri === '' || $objectUri === '') {
+			return '';
 		}
-		$notification->setIcon($this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(Application::APP_ID, 'app-dark.svg')));
-		return $notification;
+		$calendarId = $recipient === $owner ? $calendarUri : $calendarUri . '_shared_by_' . $owner;
+		return $this->urlGenerator->linkToRouteAbsolute(Application::APP_ID . '.page.index')
+			. 'calendars/' . rawurlencode($calendarId) . '/tasks/' . rawurlencode($objectUri);
 	}
 }

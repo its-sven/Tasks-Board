@@ -1,3 +1,8 @@
+## 1.7.1 - 2026-12-09
+
+### Fixed
+- On Nextcloud 34.0.6 and 35.0.3, a Tasks Board notification to someone who uses the Nextcloud mobile app could keep a server process busy at full CPU: the reminder job blocked the background jobs, and assigning, completing or commenting a task did not finish. The cause is a bug in the Notifications app of these two versions, fixed in Nextcloud 34.0.7 and 35.0.4. On these two versions the notifications of Tasks Board no longer link to the task as a whole; the task name in the notification opens it instead, in a new tab
+
 ## 1.7.0 - 2026-12-07
 
 ### Added
