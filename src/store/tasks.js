@@ -31,7 +31,9 @@ import { parentTask } from '../tb/board.js'
 import { removeAllComments } from '../tb/comments.js'
 import { writeLinks } from '../tb/dependencies.js'
 import { tbBeforeCreateTask } from '../tb/progress.js'
+import { nextOccurrence } from '../tb/recurrence.js'
 import { actionFailed, saved, saveFailed } from '../tb/unsaved.js'
+import { zoneOf } from '../tb/zones.js'
 
 import { DateTimeValue, RecurValue } from '@nextcloud/calendar-js'
 import { showError } from '@nextcloud/dialogs'
@@ -1906,39 +1908,21 @@ const actions = {
 			// Recurrence rules operate on local time (e.g., "repeat daily" = same local time each day)
 			const startTime = cloneTimeWithoutTimezone(instanceDate)
 
-			const iterator = icalRecur.iterator(startTime)
-
-			// Get the first occurrence from the iterator
-			// The iterator returns occurrences >= startTime
-			let nextOccurrence = iterator.next()
-
-			// Check if the first occurrence matches the current instance date
-			// This happens when the instance date IS a valid occurrence of the rule
-			// (e.g., task on Sunday with rule "every Sunday")
-			// If it matches, we need to skip it and get the actual next occurrence
-			// If it doesn't match, the instance date is NOT a valid occurrence
-			// (e.g., task on Tuesday with rule "every Sunday"), and the first
-			// result is already the next valid occurrence we want
-			if (nextOccurrence
-				&& nextOccurrence.year === startTime.year
-				&& nextOccurrence.month === startTime.month
-				&& nextOccurrence.day === startTime.day) {
-				// Current date is a valid occurrence, skip to next
-				nextOccurrence = iterator.next()
-			}
+			// Tasks Board: the end of the series (UNTIL) is checked outside of ICAL.js
+			const next = nextOccurrence(icalRecur, startTime, zoneOf(instanceDate))
 
 			// For UNTIL rules, this correctly returns null when we've passed the end date
 			// For COUNT rules, we ignore the iterator's count tracking since we handle it separately
-			if (nextOccurrence) {
+			if (next) {
 				// Build moment directly from floating time components to preserve local time
 				// toJSDate() on floating times interprets values as UTC, causing timezone shift
 				const nextMoment = moment({
-					year: nextOccurrence.year,
-					month: nextOccurrence.month - 1, // moment months are 0-indexed
-					date: nextOccurrence.day,
-					hour: nextOccurrence.hour,
-					minute: nextOccurrence.minute,
-					second: nextOccurrence.second,
+					year: next.year,
+					month: next.month - 1, // moment months are 0-indexed
+					date: next.day,
+					hour: next.hour,
+					minute: next.minute,
+					second: next.second,
 				})
 
 				// Calculate offset between start and due if both are set
@@ -1995,8 +1979,11 @@ const actions = {
 				// Save the updated master task
 				await context.dispatch('updateTask', freshTask)
 			} else {
-				// No more occurrences - keep task completed
-				// The exception will show as completed, master can be left as-is
+				// Tasks Board: the series is over, complete the task
+				freshTask.setComplete(100)
+				freshTask.setCompleted(true)
+				freshTask.setStatus('COMPLETED')
+				await context.dispatch('updateTask', freshTask)
 			}
 		} catch (error) {
 			console.error('Error handling recurring task completion:', error)
