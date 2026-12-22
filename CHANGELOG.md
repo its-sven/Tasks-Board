@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Fixed
+- Completing a repeating task with fixed weekdays moves the start to the right day and keeps the time between start and due date
 - Repeating tasks limited to a number of times end after that number
 - Repeating tasks with an end date can be completed; after the last date the task stays completed
 - When saving, creating, deleting or moving fails, you are told in every view. An unsaved change stays on screen with "Try again" and "Discard changes"; typed text is not lost

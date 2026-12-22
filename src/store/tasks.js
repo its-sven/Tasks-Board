@@ -31,9 +31,8 @@ import { parentTask } from '../tb/board.js'
 import { removeAllComments } from '../tb/comments.js'
 import { writeLinks } from '../tb/dependencies.js'
 import { tbBeforeCreateTask } from '../tb/progress.js'
-import { countDown, nextOccurrence, storedRule } from '../tb/recurrence.js'
+import { advanceSeries } from '../tb/recurrence.js'
 import { actionFailed, saved, saveFailed } from '../tb/unsaved.js'
-import { zoneOf } from '../tb/zones.js'
 
 import { DateTimeValue, RecurValue } from '@nextcloud/calendar-js'
 import { showError } from '@nextcloud/dialogs'
@@ -1880,105 +1879,17 @@ const actions = {
 				return
 			}
 
-			// Now update the master task to show next occurrence
-			if (!freshTask.recurrenceRule?.recurrenceRuleValue) {
-				console.warn('Cannot advance recurring task: no recurrence rule value')
-				return
-			}
-
-			// Convert RecurValue to ICAL.Recur to get the iterator
-			// Tasks Board: the rule as stored, the model keeps the one it was loaded with
-			const icalRecur = storedRule(freshTask)
-
-			// Check if recurrence rule has a COUNT limit
-			// When using COUNT, the iterator counts from startTime, which breaks when we
-			// advance the task's dates. We need to handle COUNT by decrementing it.
-			const hasCountLimit = icalRecur.count !== null && icalRecur.count > 0
-
-			// For COUNT-limited rules, check if we've reached the limit
-			if (hasCountLimit && icalRecur.count <= 1) {
-				// This is the last occurrence - mark master task as completed
-				freshTask.setComplete(100)
-				freshTask.setCompleted(true)
-				freshTask.setStatus('COMPLETED')
-				await context.dispatch('updateTask', freshTask)
-				return
-			}
-
-			// Create a floating time to avoid timezone lookup issues
-			// Recurrence rules operate on local time (e.g., "repeat daily" = same local time each day)
-			const startTime = cloneTimeWithoutTimezone(instanceDate)
-
-			// Tasks Board: the end of the series (UNTIL) is checked outside of ICAL.js
-			const next = nextOccurrence(icalRecur, startTime, zoneOf(instanceDate))
-
-			// For UNTIL rules, this correctly returns null when we've passed the end date
-			// For COUNT rules, we ignore the iterator's count tracking since we handle it separately
-			if (next) {
-				// Build moment directly from floating time components to preserve local time
-				// toJSDate() on floating times interprets values as UTC, causing timezone shift
-				const nextMoment = moment({
-					year: next.year,
-					month: next.month - 1, // moment months are 0-indexed
-					date: next.day,
-					hour: next.hour,
-					minute: next.minute,
-					second: next.second,
-				})
-
-				// Calculate offset between start and due if both are set
-				let startOffset = null
-				if (freshTask.start && freshTask.due) {
-					const currentStart = freshTask.startMoment
-					const currentDue = freshTask.dueMoment
-					if (currentStart.isValid() && currentDue.isValid()) {
-						startOffset = currentDue.diff(currentStart)
-					}
-				}
-
-				// Update the appropriate date field
-				if (freshTask.due) {
-					context.commit('setDue', {
-						task: freshTask,
-						due: nextMoment,
-						allDay: freshTask.allDay,
-					})
-				} else if (freshTask.start) {
-					// If only start date exists, update that
-					context.commit('setStart', {
-						task: freshTask,
-						start: nextMoment,
-						allDay: freshTask.allDay,
-					})
-				}
-
-				// Update start date if both dates were set, maintaining the offset
-				if (freshTask.due && startOffset !== null) {
-					const nextStart = nextMoment.clone().subtract(startOffset, 'ms')
-					context.commit('setStart', {
-						task: freshTask,
-						start: nextStart,
-						allDay: freshTask.allDay,
-					})
-				}
-
-				// Reset completion status on master task
+			// Tasks Board: move on to the next date, or complete when the series is over
+			if (advanceSeries(freshTask)) {
 				freshTask.setComplete(0)
 				freshTask.setCompleted(false)
 				freshTask.setStatus(null)
-
-				// Tasks Board: one instance less is left
-				countDown(freshTask)
-
-				// Save the updated master task
-				await context.dispatch('updateTask', freshTask)
 			} else {
-				// Tasks Board: the series is over, complete the task
 				freshTask.setComplete(100)
 				freshTask.setCompleted(true)
 				freshTask.setStatus('COMPLETED')
-				await context.dispatch('updateTask', freshTask)
 			}
+			await context.dispatch('updateTask', freshTask)
 		} catch (error) {
 			console.error('Error handling recurring task completion:', error)
 			showError(t('tasks', 'Error processing recurring task'))
