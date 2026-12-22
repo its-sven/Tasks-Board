@@ -5,6 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 <!--
 Progress in the sidebar: a bar that is set directly.
+Set in steps of 5; a value in between from another app stays until the bar is moved.
 Saved when released; with the keyboard shortly after the last key or on leaving.
 -->
 <template>
@@ -23,10 +24,11 @@ Saved when released; with the keyboard shortly after the last key or on leaving.
 			:style="{ '--tb-percent': shown + '%' }"
 			:aria-label="tbt('Progress')"
 			:aria-valuetext="shown + ' %'"
-			@input="draft = clampPercent($event.target.value)"
+			@input="onInput"
 			@change="schedule"
-			@keydown="keyboard = true"
+			@keydown="onKeydown"
 			@pointerdown="keyboard = false"
+			@pointerup="schedule"
 			@pointercancel="cancel"
 			@blur="flush">
 	</div>
@@ -34,7 +36,7 @@ Saved when released; with the keyboard shortly after the last key or on leaving.
 
 <script>
 import { tbt } from '../l10n.js'
-import { clampPercent } from '../percent.js'
+import { clampPercent, snapPercent, stepPercent } from '../percent.js'
 
 import { translate as t } from '@nextcloud/l10n'
 
@@ -73,7 +75,22 @@ export default {
 	methods: {
 		t,
 		tbt,
-		clampPercent,
+		onInput($event) {
+			this.draft = snapPercent($event.target.value)
+			$event.target.value = this.draft
+		},
+		onKeydown($event) {
+			const next = stepPercent(this.shown, $event.key)
+			if (next === null || this.readOnly) {
+				return
+			}
+			$event.preventDefault()
+			$event.stopPropagation()
+			this.keyboard = true
+			this.draft = next
+			$event.target.value = next
+			this.schedule()
+		},
 		schedule() {
 			clearTimeout(this.timer)
 			if (this.keyboard) {
@@ -83,7 +100,8 @@ export default {
 			}
 		},
 		// A touch that turns into scrolling must not change the value
-		cancel() {
+		cancel($event) {
+			$event.target.value = clampPercent(this.task.complete)
 			this.draft = null
 		},
 		flush(event, task = this.task) {
