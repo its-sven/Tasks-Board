@@ -19,6 +19,7 @@
 import moment from '@nextcloud/moment'
 import ICAL from 'ical.js'
 import { ref, toRaw } from 'vue'
+import { dayBounds } from './day.js'
 
 /** Marks the reminder that holds the follow-up date (lower case: ICAL.js compares names as stored) */
 const FOLLOW_UP_PROPERTY = 'x-tasks-board-follow-up'
@@ -96,12 +97,23 @@ export function hasWaitingTag(task) {
 }
 
 /**
+ * @param {number} now A time (ms)
+ * @return {number} The last millisecond of that local day
+ */
+function endOfDay(now) {
+	const { start, tomorrow } = dayBounds()
+	return now >= start && now < tomorrow ? tomorrow - 1 : new Date(now).setHours(23, 59, 59, 999)
+}
+
+/**
  * @param {object} task The task
  * @param {moment} now The current time
  * @return {boolean} Whether the task starts after today
  */
 export function startsInFuture(task, now = moment()) {
-	return task.startMoment.isValid() && task.startMoment.isAfter(now, 'day')
+	// Without copying the moment: this runs for every task in filters and columns
+	const start = task._startMoment ?? task.startMoment
+	return start.isValid() && start.valueOf() > endOfDay(now.valueOf())
 }
 
 /**
