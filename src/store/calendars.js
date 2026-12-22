@@ -841,9 +841,10 @@ const actions = {
 	 * @param {Calendar} data.calendar The calendar
 	 * @param {string} data.completed Are the requested tasks completed
 	 * @param {string} data.related The uid of the parent task
+	 * @param {object} [data.batch] Tasks Board: takes the lists over together (tb/startup.js)
 	 * @return {Promise}
 	 */
-	async getTasksFromCalendar(context, { calendar, completed = false, related = null }) {
+	async getTasksFromCalendar(context, { calendar, completed = false, related = null, batch = null }) {
 		try {
 			const response = await findVTODObyState(calendar, completed, related)
 			if (response) {
@@ -859,6 +860,11 @@ const actions = {
 					task.dav = item
 					return task
 				})
+
+				// Tasks Board: at the start the lists are taken over together (tb/startup.js)
+				if (batch) {
+					await batch.ready(calendar.id)
+				}
 
 				// Initialize subtasks so we don't have to search for them on every change.
 				// We do have to manually adjust this list when a task is added, deleted or moved.
