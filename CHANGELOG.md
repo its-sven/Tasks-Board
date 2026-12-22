@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Changed
+- Priority in the sidebar: all values 1 to 9, grouped into Important (1–4), Normal (5) and Someday (6–9), plus "None". One tap saves
 - Notes: a tap in the note puts the cursor where you tapped, and that line stays where it is. The editor uses the same font and line spacing as the note
 
 ## 1.7.1 - 2026-12-09

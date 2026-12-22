@@ -203,19 +203,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 							<CalendarCheck :size="20" />
 						</template>
 					</DateTimePickerItem>
-					<SliderItem v-show="!readOnly || task.priority"
-						:value="task.priority"
-						:property-string="priorityString"
-						:read-only="readOnly"
-						:min-value="0"
-						:max-value="9"
-						:color="priorityColor"
-						:task="task"
-						@set-value="({task, value}) => setPriority({ task, priority: value })">
-						<template #icon>
-							<Star :size="20" />
-						</template>
-					</SliderItem>
+					<!-- Tasks Board: every value one tap away -->
+					<TbPriorityItem v-show="!readOnly || task.priority" :task="task" :read-only="readOnly" />
 					<SliderItem v-show="!readOnly || task.complete"
 						:value="task.complete"
 						:property-string="completeString"
@@ -320,6 +309,7 @@ import SliderItem from '../components/AppSidebar/SliderItem.vue'
 import TagsItem from '../components/AppSidebar/TagsItem.vue'
 import TextItem from '../components/AppSidebar/TextItem.vue'
 import TbSidebarNotes from '../tb/components/TbSidebarNotes.vue'
+import TbPriorityItem from '../tb/components/TbPriorityItem.vue'
 import TbAssigneeItem from '../tb/components/TbAssigneeItem.vue'
 import TbSidebarResizer from '../tb/components/TbSidebarResizer.vue'
 import TbDependencies from '../tb/components/TbDependencies.vue'
@@ -360,7 +350,6 @@ import Pencil from 'vue-material-design-icons/PencilOutline.vue'
 import Percent from 'vue-material-design-icons/Percent.vue'
 import Pin from 'vue-material-design-icons/PinOutline.vue'
 import PinOff from 'vue-material-design-icons/PinOffOutline.vue'
-import Star from 'vue-material-design-icons/StarOutline.vue'
 import ChevronDown from 'vue-material-design-icons/ChevronDown.vue'
 import ChevronUp from 'vue-material-design-icons/ChevronUp.vue'
 import Repeat from 'vue-material-design-icons/Repeat.vue'
@@ -398,7 +387,6 @@ export default {
 		Pin,
 		Repeat,
 		PinOff,
-		Star,
 		Undo,
 		Web,
 		NcEmptyContent,
@@ -409,6 +397,7 @@ export default {
 		CalendarPickerItem,
 		TbSidebarNotes,
 		TbAssigneeItem,
+		TbPriorityItem,
 		TbSidebarResizer,
 		TbDependencies,
 		TbSidebarTitle,
@@ -674,31 +663,6 @@ export default {
 		showAllDayToggle() {
 			return !this.readOnly && (this.task.due || this.task.start || this.editingStart || this.editingDue)
 		},
-		priorityColor() {
-			// Tasks Board: same colours as list and board (the upstream yellow is hard to read)
-			if (+this.task.priority > 5) {
-				return '#3d7bd9'
-			}
-			if (+this.task.priority === 5) {
-				return '#e09b13'
-			}
-			if (+this.task.priority > 0) {
-				return '#d1453b'
-			}
-			return null
-		},
-		priorityString() {
-			if (+this.task.priority > 5) {
-				return t('tasks', 'Priority {priority}: low', { priority: this.task.priority })
-			}
-			if (+this.task.priority === 5) {
-				return t('tasks', 'Priority {priority}: medium', { priority: this.task.priority })
-			}
-			if (+this.task.priority > 0) {
-				return t('tasks', 'Priority {priority}: high', { priority: this.task.priority })
-			}
-			return t('tasks', 'No priority assigned')
-		},
 		priorityClass() {
 			if (+this.task.priority > 5) {
 				return 'priority--low'
@@ -773,7 +737,6 @@ export default {
 			'toggleStarred',
 			'setSummary',
 			'setNote',
-			'setPriority',
 			'setLocation',
 			'setUrl',
 			'setPercentComplete',

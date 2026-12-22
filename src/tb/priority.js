@@ -96,3 +96,28 @@ export function priorityChoices() {
 	}
 	return PRIORITY_GROUPS.map(group => ({ group, value: PRIORITY_VALUES[group], label: labels[group], color: PRIORITY_COLORS[group] }))
 }
+
+/**
+ * All single values for the sidebar, grouped, 1 = most important.
+ * "level" grows with importance (9 for value 1, 1 for value 9).
+ *
+ * @return {Array<{group: string, name: string, values: Array<{value: number, level: number, label: string}>}>}
+ */
+export function priorityScale() {
+	return [['high', [1, 2, 3, 4]], ['medium', [5]], ['low', [6, 7, 8, 9]]].map(([group, values]) => ({
+		group,
+		name: priorityName(group),
+		values: values.map(value => ({ value, level: 10 - value, label: priorityValueLabel(value) })),
+	}))
+}
+
+/**
+ * Full name of a single value, e.g. "Priority 3, Important"
+ *
+ * @param {number} value 0 to 9
+ * @return {string}
+ */
+export function priorityValueLabel(value) {
+	const group = priorityGroup({ priority: value })
+	return group === 'none' ? priorityName(group) : tbt('Priority {priority}', { priority: +value }) + ', ' + priorityName(group)
+}
