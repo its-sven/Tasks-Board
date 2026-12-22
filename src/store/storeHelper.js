@@ -33,6 +33,7 @@ import ICAL from 'ical.js'
 import { isAssignedTo } from '../tb/assignee.js'
 import { dayBounds, timeOf } from '../tb/day.js'
 import { isListHidden } from '../tb/hidden.js'
+import { parentFinder } from '../tb/parents.js'
 import { isTemplateCalendar } from '../tb/templates.js'
 import { followUpState, hasWaitingTag, isFollowUpDue, isTaskWaiting } from '../tb/waiting.js'
 import { getCurrentUser } from '@nextcloud/auth'
@@ -234,9 +235,9 @@ function overdue(date) {
  * @return {boolean}
  */
 function isParentInList(task, tasks) {
-	return Object.values(tasks).some(t => {
-		return t.uid === task.related
-	})
+	// Tasks Board: lookup instead of search (tb/parents.js); findRootTasks and
+	// friends prepare the lookup once per list
+	return parentFinder(tasks)(task)
 }
 
 /**

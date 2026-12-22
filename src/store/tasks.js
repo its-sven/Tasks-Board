@@ -23,7 +23,8 @@
 
 import { Calendar } from './calendars.js'
 import { findVTODObyUid } from './cdav-requests.js'
-import { isParentInList, momentToICALTime, parseString } from './storeHelper.js'
+import { momentToICALTime, parseString } from './storeHelper.js'
+import { parentFinder } from '../tb/parents.js'
 import { getDefaultRecurrenceRuleObject } from '../models/recurrenceRule.js'
 import SyncStatus from '../models/syncStatus.js'
 import Task from '../models/task.js'
@@ -234,13 +235,15 @@ const getters = {
 		 * @return {Array<Task>}
 		 */
 		(tasks) => {
+			// Tasks Board: one lookup for all tasks (tb/parents.js)
+			const hasParent = parentFinder(tasks)
 			return Object.values(tasks).filter(task => {
 				/**
 				 * Check if the task has the related field set.
 				 * If it has, then check if the parent task is available
 				 * (otherwise it might happen, that this task is not shown at all)
 				 */
-				return !task.related || !isParentInList(task, tasks)
+				return !task.related || !hasParent(task)
 			})
 		},
 
@@ -255,13 +258,15 @@ const getters = {
 		 * @return {Array<Task>}
 		 */
 		(tasks) => {
+			// Tasks Board: one lookup for all tasks (tb/parents.js)
+			const hasParent = parentFinder(tasks)
 			return Object.values(tasks).filter(task => {
 				/**
 				 * Check if the task has the related field set.
 				 * If it has, then check if the parent task is available
 				 * (otherwise it might happen, that this task is not shown at all)
 				 */
-				return (!task.related || !isParentInList(task, tasks)) && task.closed
+				return (!task.related || !hasParent(task)) && task.closed
 			})
 		},
 
@@ -276,13 +281,15 @@ const getters = {
 		 * @return {Array<Task>}
 		 */
 		(tasks) => {
+			// Tasks Board: one lookup for all tasks (tb/parents.js)
+			const hasParent = parentFinder(tasks)
 			return Object.values(tasks).filter(task => {
 				/**
 				 * Check if the task has the related field set.
 				 * If it has, then check if the parent task is available
 				 * (otherwise it might happen, that this task is not shown at all)
 				 */
-				return (!task.related || !isParentInList(task, tasks)) && !task.closed
+				return (!task.related || !hasParent(task)) && !task.closed
 			})
 		},
 
