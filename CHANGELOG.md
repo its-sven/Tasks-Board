@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Fixed
+- After deleting a task, "Undo" is offered in every view, not only in the list
 - Deleting a task also deletes its completed subtasks, even when they are hidden
 - Completing a repeating task with fixed weekdays moves the start to the right day and keeps the time between start and due date
 - Repeating tasks limited to a number of times end after that number

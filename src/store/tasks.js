@@ -31,6 +31,7 @@ import { parentTask } from '../tb/board.js'
 import { removeAllComments } from '../tb/comments.js'
 import { writeLinks } from '../tb/dependencies.js'
 import { tbBeforeCreateTask } from '../tb/progress.js'
+import { showPendingDeletions } from '../tb/deletion.js'
 import { loadAllSubtasks } from '../tb/orphans.js'
 import { advanceSeries } from '../tb/recurrence.js'
 import { actionFailed, saved, saveFailed } from '../tb/unsaved.js'
@@ -1055,6 +1056,8 @@ const actions = {
 
 		context.commit('addTaskForDeletion', { task })
 		context.commit('setTaskDeleteCountdown', { task, countdown: 7 })
+		// Tasks Board: "Undo" in every view
+		showPendingDeletions(context)
 		// Start the delete timeout if it is not running
 		if (context.state.deleteInterval === null) {
 			context.state.deleteInterval = setInterval(async () => {
@@ -1078,6 +1081,8 @@ const actions = {
 	async clearTaskDeletion(context, task) {
 		context.commit('clearTaskFromDeletion', { task })
 		context.commit('setTaskDeleteCountdown', { task, countdown: null })
+		// Tasks Board
+		showPendingDeletions(context)
 		// Stop the delete timeout if no tasks scheduled for deletion are left
 		if (Object.values(context.state.deletedTasks).length === 0) {
 			clearInterval(context.state.deleteInterval)

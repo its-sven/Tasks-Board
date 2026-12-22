@@ -366,6 +366,8 @@ const translations = {
 		'The server could not be reached. Your changes are kept.': 'Der Server ist nicht erreichbar. Deine Änderungen bleiben erhalten.',
 		'The task could not be created. Your text is still there, please try again.': 'Die Aufgabe konnte nicht angelegt werden. Dein Text ist noch da, bitte versuche es erneut.',
 		'{count} tasks could not be created. Please try again.': '{count} Aufgaben konnten nicht angelegt werden. Bitte versuche es erneut.',
+		'"{task}" is being deleted': '„{task}“ wird gelöscht',
+		'{count} tasks are being deleted': '{count} Aufgaben werden gelöscht',
 		'The task could not be deleted.': 'Die Aufgabe konnte nicht gelöscht werden.',
 		'{count} tasks could not be deleted.': '{count} Aufgaben konnten nicht gelöscht werden.',
 		'The task could not be moved.': 'Die Aufgabe konnte nicht verschoben werden.',
