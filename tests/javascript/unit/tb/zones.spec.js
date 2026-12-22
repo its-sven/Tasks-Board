@@ -63,6 +63,32 @@ describe('dates with a TZID', () => {
 		expect(item.dueMoment.toDate()).toEqual(date)
 	})
 
+	it('shows a time of another zone as the same instant', () => {
+		const item = task(['DTSTART;TZID=America/New_York:20261222T200000', 'DUE;TZID=America/New_York:20261223T200000'], NEW_YORK)
+		expect(item.dueMoment.toDate()).toEqual(new Date(Date.UTC(2026, 11, 24, 1, 0)))
+		expect(item.startMoment.toDate()).toEqual(new Date(Date.UTC(2026, 11, 23, 1, 0)))
+	})
+
+	it('writes into the zone of the property and reads the same instant back', () => {
+		const item = task(['DTSTART;TZID=America/New_York:20261222T200000', 'DUE;TZID=America/New_York:20261223T200000'], NEW_YORK)
+		item.due = utc(item.dueMoment.add(1, 'day').toDate())
+		expect(line(item, 'DUE')).toBe('DUE;TZID=America/New_York:20261224T200000')
+		expect(item.dueMoment.toDate()).toEqual(new Date(Date.UTC(2026, 11, 25, 1, 0)))
+		// Read again, as after a reload
+		const reloaded = reactive(new Task(ICAL.stringify(item.jCal), {}))
+		expect(reloaded.dueMoment.toDate()).toEqual(item.dueMoment.toDate())
+	})
+
+	it('is right around a change of summer time', () => {
+		const item = task(['DUE;TZID=America/New_York:20270301T120000'], NEW_YORK)
+		// One hour before the clocks in New York jump from 2:00 to 3:00
+		for (const hour of [6, 7, 8]) {
+			const instant = new Date(Date.UTC(2027, 2, 14, hour, 30))
+			item.due = utc(instant)
+			expect(item.dueMoment.toDate()).toEqual(instant)
+		}
+	})
+
 	it('writes a date without TZID', () => {
 		const item = task(['DUE;TZID=America/New_York:20261222T200000'], NEW_YORK)
 		item.due = ICAL.Time.fromDateString('2026-12-29')

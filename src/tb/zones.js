@@ -11,8 +11,63 @@
  * programs read another time.
  */
 
+import moment from '@nextcloud/moment'
 import ICAL from 'ical.js'
 import { toRaw } from 'vue'
+
+const ICAL_FORMAT = 'YYYYMMDDTHHmmssZ'
+
+/**
+ * The time zone of a value, if its definition is known (VTIMEZONE)
+ *
+ * @param {ICAL.Time} time The value
+ * @return {ICAL.Timezone|null} Null for UTC, floating and unknown zones
+ */
+export function zoneOf(time) {
+	const zone = toRaw(toRaw(time)?.zone)
+	return zone && zone.tzid !== 'UTC' && zone.tzid !== 'floating' && zone.component ? zone : null
+}
+
+/**
+ * A moment in the time of the user for a DTSTART or DUE value. Values with an
+ * unknown time zone keep their wall clock time.
+ *
+ * @param {ICAL.Time|null} time The value
+ * @return {object} The moment, invalid without a value
+ */
+export function dateMoment(time) {
+	const zone = time && !time.isDate ? zoneOf(time) : null
+	if (!zone) {
+		return moment(time, ICAL_FORMAT)
+	}
+	const value = toRaw(time).clone()
+	value.zone = zone
+	return moment(value.toJSDate())
+}
+
+/**
+ * The wall clock time in a zone for an instant
+ *
+ * @param {Date} date The instant
+ * @param {ICAL.Timezone} zone The zone
+ * @return {ICAL.Time}
+ */
+export function zoneWallTime(date, zone) {
+	const utc = ICAL.Time.fromJSDate(date, true)
+	// Try the offsets before and after, so hours around a DST change come out right
+	for (const shift of [-1, 1]) {
+		const probe = utc.clone()
+		probe.adjust(shift, 0, 0, 0)
+		probe.zone = zone
+		const value = utc.clone()
+		value.zone = zone
+		value.adjust(0, 0, 0, probe.utcOffset())
+		if (value.toJSDate().getTime() === date.getTime()) {
+			return value
+		}
+	}
+	return utc.convertToZone(zone)
+}
 
 /**
  * A floating ICAL.Time (no zone) from the wall clock fields of a JS date
@@ -41,13 +96,27 @@ function localWallTime(date) {
  * @return {ICAL.Time} The value in the form that fits the TZID of the property
  */
 export function zonedValue(vtodo, name, value) {
-	const tzid = toRaw(vtodo).getFirstProperty(name)?.getParameter('tzid')
+	const component = toRaw(vtodo)
+	const property = component.getFirstProperty(name)
+	const tzid = property?.getParameter('tzid')
 	const time = toRaw(value)
-	if (!tzid || time.isDate || toRaw(time.zone)?.tzid !== 'UTC') {
+	const form = toRaw(time.zone)?.tzid
+	if (!tzid || time.isDate || (form !== 'UTC' && form !== 'floating')) {
 		return value
 	}
-	// The app shows times with a TZID with their wall clock time, so keep what was shown
-	return localWallTime(time.toJSDate())
+	// The same test as when reading: the zone of the stored value, or its definition in the file
+	const zone = zoneOf(property.getFirstValue()) || component.parent?.getTimeZoneByID(tzid)
+	if (form === 'floating') {
+		// Wall clock time in that zone already
+		if (!zone) {
+			return value
+		}
+		const zoned = time.clone()
+		zoned.zone = zone
+		return zoned
+	}
+	// Without the definition, the time is shown and kept as wall clock time
+	return zone ? zoneWallTime(time.toJSDate(), zone) : localWallTime(time.toJSDate())
 }
 
 /**

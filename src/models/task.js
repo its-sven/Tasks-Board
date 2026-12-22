@@ -30,7 +30,7 @@ import ICAL from 'ical.js'
 import { matchesAssigneeFilter, readAssignee, syncAssigneePartstat } from '../tb/assignee.js'
 import { readComments } from '../tb/comments.js'
 import { readDependsOn, readLinks } from '../tb/dependencies.js'
-import { writeDate } from '../tb/zones.js'
+import { dateMoment, writeDate } from '../tb/zones.js'
 import { RecurValue } from '@nextcloud/calendar-js'
 import { randomUUID } from '../utils/crypto.js'
 import {
@@ -112,9 +112,9 @@ export default class Task {
 		this._hideSubtaks = +this.vtodo.getFirstPropertyValue('x-oc-hidesubtasks') || 0
 		this._hideCompletedSubtaks = +this.vtodo.getFirstPropertyValue('x-oc-hidecompletedsubtasks') || 0
 		this._start = this.vtodo.getFirstPropertyValue('dtstart')
-		this._startMoment = moment(this._start, 'YYYYMMDDTHHmmssZ')
+		this._startMoment = dateMoment(this._start)
 		this._due = this.vtodo.getFirstPropertyValue('due')
-		this._dueMoment = moment(this._due, 'YYYYMMDDTHHmmssZ')
+		this._dueMoment = dateMoment(this._due)
 		const start = this.vtodo.getFirstPropertyValue('dtstart')
 		const due = this.vtodo.getFirstPropertyValue('due')
 		const d = due || start
@@ -564,7 +564,7 @@ export default class Task {
 			}
 		}
 		this._start = start
-		this._startMoment = moment(start, 'YYYYMMDDTHHmmssZ')
+		this._startMoment = dateMoment(start)
 		this.updateLastModified()
 		// Check all day setting
 		const d = this._due || this._start
@@ -597,7 +597,7 @@ export default class Task {
 			}
 		}
 		this._due = due
-		this._dueMoment = moment(due, 'YYYYMMDDTHHmmssZ')
+		this._dueMoment = dateMoment(due)
 		this.updateLastModified()
 		// Check all day setting
 		const d = this._due || this._start
@@ -618,7 +618,7 @@ export default class Task {
 			start.isDate = allDay
 			if (!allDay) {
 				// If we converted to datetime, we set the hour to zero in the current timezone.
-				this.setStart(ICAL.Time.fromJSDate(moment(start, 'YYYYMMDDTHHmmssZ').toDate(), true))
+				this.setStart(ICAL.Time.fromJSDate(dateMoment(start).toDate(), true))
 			} else {
 				this.setStart(ICAL.Time.fromDateString(this._startMoment.format('YYYY-MM-DD')))
 			}
@@ -628,7 +628,7 @@ export default class Task {
 			due.isDate = allDay
 			if (!allDay) {
 				// If we converted to datetime, we set the hour to zero in the current timezone.
-				this.setDue(ICAL.Time.fromJSDate(moment(due, 'YYYYMMDDTHHmmssZ').toDate(), true))
+				this.setDue(ICAL.Time.fromJSDate(dateMoment(due).toDate(), true))
 			} else {
 				this.setDue(ICAL.Time.fromDateString(this._dueMoment.format('YYYY-MM-DD')))
 			}
