@@ -99,15 +99,14 @@ export function priorityChoices() {
 
 /**
  * All single values for the sidebar, grouped, 1 = most important.
- * "level" grows with importance (9 for value 1, 1 for value 9).
  *
- * @return {Array<{group: string, name: string, values: Array<{value: number, level: number, label: string}>}>}
+ * @return {Array<{group: string, name: string, values: Array<{value: number, label: string}>}>}
  */
 export function priorityScale() {
 	return [['high', [1, 2, 3, 4]], ['medium', [5]], ['low', [6, 7, 8, 9]]].map(([group, values]) => ({
 		group,
 		name: priorityName(group),
-		values: values.map(value => ({ value, level: 10 - value, label: priorityValueLabel(value) })),
+		values: values.map(value => ({ value, label: priorityValueLabel(value) })),
 	}))
 }
 

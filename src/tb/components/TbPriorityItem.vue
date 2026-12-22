@@ -30,14 +30,12 @@ Priority in the sidebar: all values 1 to 9 (grouped) and "none", one tap saves.
 					role="radio"
 					class="tb-prio__choice tb-prio__value"
 					:data-value="item.value"
-					:style="{ '--tb-level': item.level }"
 					:aria-checked="current === item.value ? 'true' : 'false'"
 					:aria-label="item.label"
 					:title="item.label"
 					:tabindex="tabValue === item.value ? 0 : -1"
 					@click="choose(item.value)">
 					<span class="tb-prio__number">{{ item.value }}</span>
-					<span class="tb-prio__level" aria-hidden="true" />
 				</button>
 			</div>
 			<button type="button"
@@ -48,7 +46,7 @@ Priority in the sidebar: all values 1 to 9 (grouped) and "none", one tap saves.
 				:aria-label="tbt('No priority')"
 				:tabindex="tabValue === 0 ? 0 : -1"
 				@click="choose(0)">
-				{{ tbt('None') }}
+				{{ tbt('No priority') }}
 			</button>
 		</div>
 	</div>

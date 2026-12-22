@@ -44,7 +44,6 @@ describe('priority scale', () => {
 	it('offers 1 to 9 in three groups, 1 strongest', () => {
 		const scale = priorityScale()
 		expect(scale.map(group => group.values.map(item => item.value))).toEqual([[1, 2, 3, 4], [5], [6, 7, 8, 9]])
-		expect(scale.flatMap(group => group.values.map(item => item.level))).toEqual([9, 8, 7, 6, 5, 4, 3, 2, 1])
 		expect(priorityValueLabel(3)).toBe('Priority 3, Important')
 		expect(priorityValueLabel(0)).toBe('No priority')
 	})

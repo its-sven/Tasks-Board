@@ -221,6 +221,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						type="button"
 						class="tb-add tb-add--tags"
 						@click="tbAddTags">
+						<TagMultipleOutline :size="20" />
 						+ {{ tbt('Add tags') }}
 					</button>
 					<TagsItem v-else
@@ -316,6 +317,7 @@ import RecurrenceItem from '../components/AppSidebar/RecurrenceItem.vue'
 import TagsItem from '../components/AppSidebar/TagsItem.vue'
 import TextItem from '../components/AppSidebar/TextItem.vue'
 import TbSidebarNotes from '../tb/components/TbSidebarNotes.vue'
+import TagMultipleOutline from 'vue-material-design-icons/TagMultipleOutline.vue'
 import { openSelect } from '../tb/openSelect.js'
 import TbPriorityItem from '../tb/components/TbPriorityItem.vue'
 import TbProgressItem from '../tb/components/TbProgressItem.vue'
@@ -404,6 +406,7 @@ export default {
 		TbSidebarNotes,
 		TbAssigneeItem,
 		TbPriorityItem,
+		TagMultipleOutline,
 		TbProgressItem,
 		TbSidebarResizer,
 		TbDependencies,

@@ -493,13 +493,27 @@ $breakpoint-mobile: 1024px;
 				align-items: flex-start;
 				padding-right: 76px;
 
+				// Arrow: 44 px to tap, the whole row moves over a little for it
 				.tb-subtask-toggle.tb-subtask-toggle {
-					top: 9px;
+					top: 0;
+					width: 32px;
+					height: 44px;
 					transform: none;
+
+					z-index: 1;
+
+					&::before {
+						content: '';
+						position: absolute;
+						inset-block: 0;
+						inset-inline: -8px -4px;
+					}
 				}
 
 				.task-checkbox {
+					position: relative;
 					margin-top: 5px;
+					margin-inline-start: 10px;
 				}
 
 				.task-body__icons {
@@ -508,7 +522,7 @@ $breakpoint-mobile: 1024px;
 					flex-wrap: wrap;
 					gap: 2px 6px;
 					height: auto;
-					padding: 0 0 0 34px;
+					padding: 0 0 0 44px;
 
 					// Something besides menu and star: a row of its own below the title
 					&:has(> :nth-last-child(3)) {
@@ -775,11 +789,13 @@ $breakpoint-mobile: 1024px;
 
 	// Twice: the button rule of the server (margin: 3px) is more specific
 	.tb-add.tb-add {
-		display: block;
+		display: flex;
+		align-items: center;
+		justify-content: flex-start;
 		width: 100%;
-		min-height: 36px;
+		min-height: 44px;
 		margin: 0;
-		padding: 0 14px;
+		padding: 0 8px 0 0;
 		border: none;
 		border-radius: var(--tb-radius-small);
 		background: transparent;
@@ -793,6 +809,93 @@ $breakpoint-mobile: 1024px;
 			background-color: var(--color-background-dark);
 			color: var(--color-main-text);
 		}
+
+		// Icon column as in the rows for the dates
+		> .material-design-icon {
+			justify-content: center;
+			width: 36px;
+			flex: 0 0 36px;
+		}
+	}
+
+	// "+ add reminder" looks like the other "+ …" rows, not like a filled button
+	.app-sidebar .component .new .button-vue {
+		--button-size: 44px;
+		margin: 0;
+		padding-inline: 0 8px !important;
+		border: none !important;
+		background-color: transparent !important;
+		color: var(--color-text-maxcontrast) !important;
+
+		.button-vue__icon {
+			display: none;
+		}
+
+		.button-vue__text {
+			margin-inline-start: 0;
+			font-weight: normal;
+
+			&::before {
+				content: '+ ';
+			}
+		}
+
+		&:hover,
+		&:focus-visible {
+			background-color: var(--color-background-dark) !important;
+			color: var(--color-main-text) !important;
+		}
+	}
+
+	// Long values wrap instead of being cut off
+	.app-sidebar {
+		.component .component__items,
+		.alarm-item__label,
+		.multiselect-picker-option__label {
+			overflow: visible;
+			white-space: normal;
+			text-overflow: clip;
+		}
+
+		.alarm-item__label {
+			padding-block: 4px;
+		}
+
+		// A long chosen entry takes two lines and the field grows with it
+		.v-select.select .vs__selected:has(.multiselect-picker-option:not(.tb-status-option)) {
+			position: static !important;
+			overflow: visible;
+			height: auto !important;
+		}
+
+		.v-select.select:has(.multiselect-picker-option:not(.tb-status-option)),
+		.v-select.select:has(.multiselect-picker-option:not(.tb-status-option)) :is(.vs__dropdown-toggle, .vs__selected-options) {
+			height: auto !important;
+			max-height: none !important;
+		}
+
+		// The colour for the chosen entry of the server theme is too weak on dark
+		.multiselect-picker-option:not(.tb-status-option) {
+			color: var(--color-main-text);
+		}
+	}
+
+	// Phones: header buttons of the sidebar big enough to tap
+	@media only screen and (max-width: 600px) {
+		.app-sidebar .app-sidebar-header {
+			--default-clickable-area: 44px;
+		}
+
+		.app-sidebar .app-sidebar__close,
+		.app-sidebar .app-sidebar-header__menu .button-vue,
+		.app-sidebar .app-sidebar-header__tertiary-actions {
+			--default-clickable-area: 44px;
+			--button-size: 44px;
+			width: 44px !important;
+			min-width: 44px !important;
+			height: 44px !important;
+			min-height: 44px !important;
+		}
 	}
 
 	// Priority and progress: name and value above the control
@@ -801,8 +904,9 @@ $breakpoint-mobile: 1024px;
 		display: block;
 		padding: 6px 8px 8px;
 
+		// Not a row to click: a hover background would weaken the text
 		&:hover {
-			background-color: transparent;
+			background-color: transparent !important;
 		}
 	}
 
@@ -833,40 +937,35 @@ $breakpoint-mobile: 1024px;
 
 		&__hint {
 			margin-inline-start: auto;
-			font-size: 12px;
+			color: var(--color-main-text);
 		}
 	}
 
-	// Two rows: Important 1–4 | Normal 5, Someday 6–9 | None
+	// Two rows of values (Important 1–4 | Normal 5, Someday 6–9), "none" below
 	.tb-prio {
 		&__scale {
 			display: grid;
-			grid-template-columns: 4fr 1.3fr;
-			gap: 6px 10px;
+			grid-template-columns: 4fr 1.2fr;
+			gap: 8px 10px;
 			align-items: end;
 		}
 
 		&__group {
-			--tb-color: var(--tb-prio-high);
 			display: grid;
 			grid-template-columns: repeat(4, minmax(0, 1fr));
 			gap: 4px;
 
 			&--medium {
-				--tb-color: var(--tb-prio-medium);
 				grid-template-columns: minmax(0, 1fr);
-			}
-
-			&--low {
-				--tb-color: var(--tb-prio-low);
 			}
 		}
 
 		&__caption {
 			grid-column: 1 / -1;
 			overflow: hidden;
-			color: var(--color-text-maxcontrast);
-			font-size: 12px;
+			color: var(--color-main-text);
+			font-size: 13px;
+			font-weight: 600;
 			line-height: 1.4;
 			text-overflow: ellipsis;
 			white-space: nowrap;
@@ -874,34 +973,33 @@ $breakpoint-mobile: 1024px;
 
 		&__choice.tb-prio__choice {
 			display: flex;
-			flex-direction: column;
 			align-items: center;
 			justify-content: center;
-			gap: 3px;
 			width: 100%;
 			height: 44px;
 			min-height: 44px;
 			margin: 0;
 			padding: 0;
-			border: 1px solid var(--color-border-dark);
+			border: 1px solid transparent;
 			border-radius: var(--tb-radius-small);
-			color: var(--color-main-text);
 			font: inherit;
+			font-size: 15px;
+			font-weight: 600;
 			cursor: pointer;
 
 			&:hover {
+				filter: brightness(1.08);
 				border-color: var(--color-main-text);
 			}
 
 			&:focus-visible {
-				outline: 2px solid var(--color-primary-element);
+				outline: 2px dashed var(--color-main-text);
 				outline-offset: 2px;
 			}
 
-			// Selected: thick frame, inner ring, bold and a check mark
+			// Selected: ring with a gap around it, check mark, bold
 			&[aria-checked='true'] {
-				border: 3px solid var(--color-main-text);
-				box-shadow: inset 0 0 0 2px var(--color-main-background);
+				box-shadow: 0 0 0 2px var(--color-main-background), 0 0 0 5px var(--color-primary-element);
 				font-weight: 800;
 
 				.tb-prio__number::before {
@@ -910,20 +1008,42 @@ $breakpoint-mobile: 1024px;
 			}
 		}
 
-		// Stronger tint and longer bar = more important within the group
-		&__value.tb-prio__value {
-			background-color: color-mix(in srgb, var(--tb-color) calc(var(--tb-level) * 3%), var(--color-main-background));
+		// From strong to light within the group, the same in light and dark:
+		// every pair of fill and number has a contrast of at least 4.5:1
+		$fills: (
+			1: (#8e1b13, #fff),
+			2: (#c4362b, #fff),
+			3: (#f09189, #1c1c1c),
+			4: (#fbd9d6, #1c1c1c),
+			5: (#f5b83d, #1c1c1c),
+			6: (#173f7d, #fff),
+			7: (#2b68c4, #fff),
+			8: (#92b8ee, #1c1c1c),
+			9: (#dbe7fb, #1c1c1c),
+		);
+
+		@each $value, $pair in $fills {
+			&__value.tb-prio__value[data-value='#{$value}'] {
+				background-color: nth($pair, 1);
+				color: nth($pair, 2);
+			}
 		}
 
-		&__level {
-			width: calc(16% + var(--tb-level) * 7%);
-			height: 4px;
-			border-radius: 2px;
-			background-color: var(--tb-color);
-		}
-
+		// An own choice over the full width, not one of the values
 		&__none.tb-prio__none {
+			grid-column: 1 / -1;
+			border: 1px dashed var(--color-border-maxcontrast);
 			background-color: var(--color-main-background);
+			color: var(--color-main-text);
+
+			&[aria-checked='true'] {
+				border-style: solid;
+
+				&::before {
+					content: '✓';
+					margin-inline-end: 6px;
+				}
+			}
 		}
 	}
 
@@ -1091,7 +1211,7 @@ $breakpoint-mobile: 1024px;
 
 	// Comments below the notes
 	.tb-comments {
-		margin-top: 14px;
+		margin-top: 22px;
 		padding: 4px 8px 8px;
 		border: 1px solid var(--color-border);
 		border-radius: 12px;

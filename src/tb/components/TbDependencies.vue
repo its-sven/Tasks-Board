@@ -74,6 +74,7 @@ any dates; dates that do not fit are marked red.
 				type="button"
 				class="tb-add"
 				@click="open(part.key)">
+				<LinkVariant :size="20" />
 				+ {{ part.addLabel }}
 			</button>
 		</div>
