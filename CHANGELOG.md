@@ -1,5 +1,8 @@
 ## Unreleased
 
+### Fixed
+- Table: typing a due date no longer saves after the first digit. It is saved with Enter, when you leave the field or pick a day in the calendar; Esc discards it
+
 ### Changed
 - Sidebar: status, priority, progress and dates are on top and dependencies further down. Progress is a bar you set directly. Status, list and person have a name in front, and empty tags and dependencies take one "+ …" line
 - Priority in the sidebar: all values 1 to 9, grouped into Important (1–4), Normal (5) and Someday (6–9), plus "None". One tap saves
