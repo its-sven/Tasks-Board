@@ -61,7 +61,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 								:size="20" />
 						</template>
 						<template #counter>
-							<NcCounterBubble v-show="collectionCount(element.id)" :count="collectionCount(element.id)" />
+							<NcCounterBubble v-show="tbCounts[element.id]" :count="tbCounts[element.id]" />
 						</template>
 					</NcAppNavigationItem>
 				</template>
@@ -132,8 +132,10 @@ import Trashbin from '../components/AppNavigation/Trashbin.vue'
 import TbGroupListDialog from '../tb/components/TbGroupListDialog.vue'
 import TbHiddenLists from '../tb/components/TbHiddenLists.vue'
 import TbNavResizer from '../tb/components/TbNavResizer.vue'
+import { countCollections } from '../tb/counts.js'
 import { tbt } from '../tb/l10n.js'
 import { moveEntry } from '../tb/navigation.js'
+import { nowMixin } from '../tb/now.js'
 import { dragOrigin, restoreDragged } from '../tb/sortable.js'
 
 import { showError } from '@nextcloud/dialogs'
@@ -191,6 +193,8 @@ export default {
 	directives: {
 		ClickOutside,
 	},
+	// Tasks Board: the current day, for the counters
+	mixins: [nowMixin],
 	inject: ['$OCA'],
 	data() {
 		return {
@@ -217,6 +221,16 @@ export default {
 		tbNavEntries() {
 			return this.$store.getters.tbNavigationEntries
 		},
+		// Tasks Board: all counters in one pass, once per change (and at midnight, or on another view)
+		tbCounts() {
+			// Depends on the day and the view, which the store does not know
+			if (!this.today || !this.$route.fullPath) {
+				return {}
+			}
+			const ids = this.tbNavEntries.map(entry => entry.id).filter(id => id !== 'dashboard')
+			const { searchQuery, filter } = this.$store.state.tasks
+			return countCollections(this.$store.getters.getTaskCalendars, ids, { searchQuery, filter })
+		},
 		tbNavSortOptions() {
 			// Mouse events instead of HTML drag and drop: the collections are drop targets for tasks
 			return { forceFallback: true, fallbackTolerance: 6, delay: 500, delayOnTouchOnly: true, touchStartThreshold: 3 }
@@ -224,7 +238,6 @@ export default {
 		...mapGetters({
 			// Tasks Board: without the hidden lists (they are in TbHiddenLists)
 			calendars: 'tbShownCalendars',
-			collectionCount: 'getCollectionCount',
 			calendarCount: 'getCalendarCount',
 			isCalendarNameUsed: 'isCalendarNameUsed',
 			getTask: 'getTaskByUri',
@@ -435,7 +448,7 @@ export default {
 			case 1:
 				return false
 			case 2:
-				return this.collectionCount(collection.id) < 1
+				return this.tbCounts[collection.id] < 1
 			}
 		},
 		startCreate(e) {
