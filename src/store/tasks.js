@@ -43,50 +43,6 @@ import moment from '@nextcloud/moment'
 import ICAL from 'ical.js'
 import { randomUUID } from '../utils/crypto.js'
 
-/**
- * Clone an ICAL.Time without triggering timezone lookups.
- * ical.js may not have all timezones registered, causing errors when
- * clone() tries to resolve timezone components.
- *
- * This function converts to local time first to handle the case where
- * the ICAL.Time is stored in UTC - we need the local hour values, not UTC.
- *
- * @param {ICAL.Time} time The ICAL.Time to clone
- * @param {boolean} [isDate] Override isDate property (optional)
- * @return {ICAL.Time} A new ICAL.Time with the same local values
- */
-function cloneTimeWithoutTimezone(time, isDate = null) {
-	let year = time.year
-	let month = time.month
-	let day = time.day
-	let hour = time.hour
-	let minute = time.minute
-	let second = time.second
-
-	// If the time is in UTC, convert to local time without triggering timezone lookups
-	// We check for UTC timezone by looking at the zone property
-	if (time.zone && time.zone.tzid === 'UTC') {
-		// Create a Date from UTC values, then extract local time components
-		const jsDate = new Date(Date.UTC(year, month - 1, day, hour, minute, second))
-		year = jsDate.getFullYear()
-		month = jsDate.getMonth() + 1
-		day = jsDate.getDate()
-		hour = jsDate.getHours()
-		minute = jsDate.getMinutes()
-		second = jsDate.getSeconds()
-	}
-
-	return new ICAL.Time({
-		year,
-		month,
-		day,
-		hour,
-		minute,
-		second,
-		isDate: isDate !== null ? isDate : time.isDate,
-	})
-}
-
 const state = {
 	tasks: {},
 	searchQuery: '',
@@ -1782,8 +1738,7 @@ const actions = {
 	},
 
 	/**
-	 * Handles completion of a recurring task by creating an exception instance with RECURRENCE-ID
-	 * This is compatible with Thunderbird and other CalDAV clients
+	 * Handles completion of a recurring task: the task moves on to its next date
 	 *
 	 * @param {object} context The store context
 	 * @param {object} data Destructuring object
@@ -1801,95 +1756,23 @@ const actions = {
 
 			if (!instanceDate) {
 				// Task has no date - just mark it complete without creating exception
-				console.warn('Recurring task has no due/start date - cannot create exception or advance to next occurrence')
+				console.warn('Recurring task has no due/start date - cannot advance to next occurrence')
 				context.commit('setComplete', { task, complete: 100 })
 				context.dispatch('updateTask', task)
 				return
 			}
 
-			// Get the calendar
-			const calendar = task.calendar
-			if (!calendar) {
-				console.error('Cannot find calendar for task')
-				return
-			}
-
-			// Create a new exception VTODO for this completed instance
-			const comp = new ICAL.Component('vcalendar')
-			comp.updatePropertyWithValue('prodid', '-//Nextcloud Tasks')
-			comp.updatePropertyWithValue('version', '2.0')
-
-			const vtodo = new ICAL.Component('vtodo')
-			comp.addSubcomponent(vtodo)
-
-			// Copy properties from master task
-			vtodo.updatePropertyWithValue('uid', task.uid)
-			vtodo.updatePropertyWithValue('summary', task.summary)
-
-			if (task.description) {
-				vtodo.updatePropertyWithValue('description', task.description)
-			}
-			if (task.location) {
-				vtodo.updatePropertyWithValue('location', task.location)
-			}
-			if (task.url) {
-				vtodo.updatePropertyWithValue('url', task.url)
-			}
-			if (task.priority) {
-				vtodo.updatePropertyWithValue('priority', task.priority)
-			}
-			if (task.class) {
-				vtodo.updatePropertyWithValue('class', task.class)
-			}
-
-			// Set completion properties
-			vtodo.updatePropertyWithValue('status', 'COMPLETED')
-			vtodo.updatePropertyWithValue('percent-complete', 100)
-			const completedDate = ICAL.Time.now()
-			vtodo.updatePropertyWithValue('completed', completedDate)
-
-			// Set RECURRENCE-ID to mark this as an exception instance
-			const recurrenceId = cloneTimeWithoutTimezone(instanceDate)
-			vtodo.updatePropertyWithValue('recurrence-id', recurrenceId)
-
-			// Set the original due/start date for this instance
-			if (task.due) {
-				vtodo.updatePropertyWithValue('due', cloneTimeWithoutTimezone(task.due, task.allDay))
-			}
-			if (task.start) {
-				vtodo.updatePropertyWithValue('dtstart', cloneTimeWithoutTimezone(task.start, task.allDay))
-			}
-
-			// Set created and last-modified
-			vtodo.updatePropertyWithValue('created', ICAL.Time.now())
-			vtodo.updatePropertyWithValue('last-modified', ICAL.Time.now())
-			vtodo.updatePropertyWithValue('dtstamp', ICAL.Time.now())
-
-			// Create the exception task on the server
-			const vData = comp.toString()
-			await context.dispatch('appendTaskToCalendar', {
-				calendar,
-				taskData: vData,
-			})
-
-			// Reload the task to get fresh ETag after exception was created
-			const freshTask = context.getters.getTaskByUri(task.uri)
-			if (!freshTask) {
-				console.error('Cannot find task after creating exception')
-				return
-			}
-
 			// Tasks Board: move on to the next date, or complete when the series is over
-			if (advanceSeries(freshTask)) {
-				freshTask.setComplete(0)
-				freshTask.setCompleted(false)
-				freshTask.setStatus(null)
+			if (advanceSeries(task)) {
+				task.setComplete(0)
+				task.setCompleted(false)
+				task.setStatus(null)
 			} else {
-				freshTask.setComplete(100)
-				freshTask.setCompleted(true)
-				freshTask.setStatus('COMPLETED')
+				task.setComplete(100)
+				task.setCompleted(true)
+				task.setStatus('COMPLETED')
 			}
-			await context.dispatch('updateTask', freshTask)
+			await context.dispatch('updateTask', task)
 		} catch (error) {
 			console.error('Error handling recurring task completion:', error)
 			showError(t('tasks', 'Error processing recurring task'))
