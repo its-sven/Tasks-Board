@@ -146,7 +146,6 @@ import TaskCheckbox from '../../components/TaskCheckbox.vue'
 import { parentTask } from '../board.js'
 import { followUpDate, followUpState, isWaitingTagName } from '../waiting.js'
 import { isOverdue, shortDate } from '../dates.js'
-import { openPathKeys } from '../fold.js'
 import { tbt } from '../l10n.js'
 import { nowMixin } from '../now.js'
 import { priorityClass, priorityGroup } from '../priority.js'
@@ -194,6 +193,11 @@ export default {
 		task: {
 			type: Object,
 			required: true,
+		},
+		/** Keys of the task open in the sidebar and the tasks above it */
+		openPath: {
+			type: Set,
+			default: () => new Set(),
 		},
 		showCalendar: {
 			type: Boolean,
@@ -295,10 +299,7 @@ export default {
 		 * @return {boolean}
 		 */
 		openForNow() {
-			if (this.keepClosed || !this.$route.params.taskId) {
-				return false
-			}
-			return openPathKeys(this.$store.getters.getTaskByRoute(this.$route)).has(this.task.key)
+			return !this.keepClosed && this.openPath.has(this.task.key)
 		},
 		/** Subtasks in the order chosen for subtasks (open ones first) */
 		subtasks() {
