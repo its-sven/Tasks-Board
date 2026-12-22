@@ -373,11 +373,11 @@ export default {
 						// TRANSLATORS This is a string for moment.js. The square brackets escape the string from moment.js. Please translate the string and keep the brackets.
 						nextDay: t('tasks', '[Completed tomorrow]'),
 						// TRANSLATORS This is a string for moment.js. The square brackets escape the string from moment.js. Please translate the string and keep the brackets.
-						lastWeek: '[Completed] L',
+						lastWeek: t('tasks', '[Completed] L'),
 						// TRANSLATORS This is a string for moment.js. The square brackets escape the string from moment.js. Please translate the string and keep the brackets.
-						nextWeek: '[Completed] L',
+						nextWeek: t('tasks', '[Completed] L'),
 						// TRANSLATORS This is a string for moment.js. The square brackets escape the string from moment.js. Please translate the string and keep the brackets.
-						sameElse: '[Completed] L',
+						sameElse: t('tasks', '[Completed] L'),
 					})
 					: ''
 			}
