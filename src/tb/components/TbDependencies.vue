@@ -11,7 +11,7 @@ any dates; dates that do not fit are marked red.
 <template>
 	<div v-if="visible" class="tb-group tb-group--dependencies tb-deps" :data-title="tbt('Dependencies')">
 		<div v-for="part in parts" :key="part.key" class="tb-deps__part">
-			<div class="tb-deps__label">
+			<div v-if="part.links.length" class="tb-deps__label">
 				{{ part.label }}
 			</div>
 			<ul v-if="part.links.length" class="tb-deps__list">
@@ -59,7 +59,8 @@ any dates; dates that do not fit are marked red.
 					</NcButton>
 				</li>
 			</ul>
-			<NcSelect v-if="!readOnly && part.choices.length"
+			<NcSelect v-if="adding === task.key + part.key"
+				:ref="part.key"
 				class="tb-deps__add"
 				:input-label="part.addLabel"
 				:label-outside="true"
@@ -67,12 +68,20 @@ any dates; dates that do not fit are marked red.
 				:options="part.choices"
 				label="summary"
 				:model-value="null"
+				@search:blur="adding = null"
 				@update:model-value="add(part.key, $event)" />
+			<button v-else-if="!readOnly && part.choices.length"
+				type="button"
+				class="tb-add"
+				@click="open(part.key)">
+				+ {{ part.addLabel }}
+			</button>
 		</div>
 	</div>
 </template>
 
 <script>
+import { openSelect } from '../openSelect.js'
 import { DEFAULT_LINK_TYPE, DEPENDS_ON, LINK_TYPES, linkConflict, linkProblemText, linkTypeLabel, predecessorSentence, successorSentence } from '../dependencies.js'
 import { tbt } from '../l10n.js'
 import { openTask } from '../route.js'
@@ -101,6 +110,12 @@ export default {
 			type: Boolean,
 			default: false,
 		},
+	},
+	data() {
+		return {
+			// Task and direction whose search field is open
+			adding: null,
+		}
 	},
 	computed: {
 		types() {
@@ -173,11 +188,17 @@ export default {
 	},
 	methods: {
 		tbt,
+		async open(key) {
+			this.adding = this.task.key + key
+			await this.$nextTick()
+			openSelect([].concat(this.$refs[key])[0])
+		},
 		findTask(key) {
 			return this.candidates.find(task => task.key === key) || null
 		},
 		async add(direction, choice) {
 			const other = choice && this.findTask(choice.key)
+			this.adding = null
 			if (!other) {
 				return
 			}

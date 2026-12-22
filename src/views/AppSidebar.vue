@@ -42,9 +42,33 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			</Teleport>
 			<!-- Tasks Board: fields in groups, moved into the details tab so they scroll with the notes (tbFieldsHost) -->
 			<Teleport :to="tbFieldsHost || 'body'" :disabled="!tbFieldsHost">
+				<!-- Tasks Board: status, priority and progress first, rarely used fields further down -->
+				<div v-if="!readOnly || task.status || task.priority || task.complete || task.completed" class="tb-group tb-group--status" :data-title="tbt('Status')">
+					<!-- Tasks Board: the five states of the board instead of the iCalendar status -->
+					<div class="tb-named">
+						<span class="tb-named__name">{{ tbt('Status') }}</span>
+						<TbStatusItem :task="task" :disabled="readOnly" />
+					</div>
+					<DateTimePickerItem v-show="task.completed"
+						:date="task.completedDateMoment"
+						:value="newCompletedDate"
+						:property-string="completedString"
+						:read-only="readOnly"
+						:task="task"
+						:check-overdue="false"
+						@set-value="changeCompletedDate">
+						<template #icon>
+							<CalendarCheck :size="20" />
+						</template>
+					</DateTimePickerItem>
+					<!-- Tasks Board: every value one tap away, progress as a bar -->
+					<TbPriorityItem v-show="!readOnly || task.priority" :task="task" :read-only="readOnly" />
+					<TbProgressItem v-show="!readOnly || task.complete" :task="task" :read-only="readOnly" />
+				</div>
 				<div v-if="!readOnly || task.start || task.due" class="tb-group tb-group--dates" :data-title="tbt('Dates')">
 					<DateTimePickerItem v-show="!readOnly || task.start"
 						:date="task.startMoment"
+						:class="{ 'tb-empty': !task.startMoment.isValid() }"
 						:value="newStartDate"
 						:all-day="allDay"
 						:property-string="startDateString"
@@ -58,6 +82,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					</DateTimePickerItem>
 					<DateTimePickerItem v-show="!readOnly || task.due"
 						:date="task.dueMoment"
+						:class="{ 'tb-empty': !task.dueMoment.isValid() }"
 						:value="newDueDate"
 						:all-day="allDay"
 						:property-string="dueDateString"
@@ -83,17 +108,20 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						</template>
 					</RecurrenceItem>
 				</div>
-				<!-- Tasks Board: what the task waits for and what comes after it -->
-				<TbDependencies :task="task" :read-only="readOnly" />
 				<div class="tb-group tb-group--assignment" :data-title="tbt('Assignment')">
-					<CalendarPickerItem :disabled="readOnly"
-						:calendar="task.calendar"
-						:calendars="targetCalendars"
-						@change-calendar="changeCalendar" />
+					<div class="tb-named">
+						<span class="tb-named__name">{{ tbt('List') }}</span>
+						<CalendarPickerItem :disabled="readOnly"
+							:calendar="task.calendar"
+							:calendars="targetCalendars"
+							@change-calendar="changeCalendar" />
+					</div>
 					<!-- Tasks Board: assigned person -->
-					<TbAssigneeItem v-show="!readOnly || task._tbAssignee"
-						:task="task"
-						:read-only="readOnly" />
+					<div v-show="!readOnly || task._tbAssignee" class="tb-named">
+						<span class="tb-named__name">{{ tbt('Person') }}</span>
+						<TbAssigneeItem :task="task"
+							:read-only="readOnly" />
+					</div>
 				</div>
 			</Teleport>
 		</template>
@@ -187,40 +215,16 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			<div>
 				<!-- Tasks Board: dates, dependencies and assignment from the header land here (Teleport above) -->
 				<div class="tb-sidebar-fields" />
-				<!-- Tasks Board: fields in groups, rarely used ones under "More fields" -->
-				<div v-if="!readOnly || task.status || task.priority || task.complete || task.completed" class="tb-group tb-group--status" :data-title="tbt('Status')">
-					<!-- Tasks Board: the five states of the board instead of the iCalendar status -->
-					<TbStatusItem :task="task" :disabled="readOnly" />
-					<DateTimePickerItem v-show="task.completed"
-						:date="task.completedDateMoment"
-						:value="newCompletedDate"
-						:property-string="completedString"
-						:read-only="readOnly"
-						:task="task"
-						:check-overdue="false"
-						@set-value="changeCompletedDate">
-						<template #icon>
-							<CalendarCheck :size="20" />
-						</template>
-					</DateTimePickerItem>
-					<!-- Tasks Board: every value one tap away -->
-					<TbPriorityItem v-show="!readOnly || task.priority" :task="task" :read-only="readOnly" />
-					<SliderItem v-show="!readOnly || task.complete"
-						:value="task.complete"
-						:property-string="completeString"
-						:read-only="readOnly"
-						:min-value="0"
-						:max-value="100"
-						:color="task.complete > 0 ? '#4271a6' : null"
-						:task="task"
-						@set-value="({task, value}) => setPercentComplete({ task, complete: value })">
-						<template #icon>
-							<Percent :size="20" />
-						</template>
-					</SliderItem>
-				</div>
 				<div v-if="!readOnly || task.tags.length > 0" class="tb-group tb-group--tags" :data-title="tbt('Tags')">
-					<TagsItem v-show="!readOnly || task.tags.length > 0"
+					<!-- Tasks Board: no tags yet, one compact line -->
+					<button v-if="!readOnly && !task.tags.length && tbTagsOpen !== task.key"
+						type="button"
+						class="tb-add tb-add--tags"
+						@click="tbAddTags">
+						+ {{ tbt('Add tags') }}
+					</button>
+					<TagsItem v-else
+						ref="tbTags"
 						:options="tags"
 						:tags="task.tags"
 						:disabled="readOnly"
@@ -245,6 +249,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						</template>
 					</AlarmList>
 				</div>
+				<!-- Tasks Board: what the task waits for and what comes after it -->
+				<TbDependencies :task="task" :read-only="readOnly" />
 				<div v-if="(!readOnly && hiddenFieldCount) || task.class !== 'PUBLIC' || task.location || task.customUrl" class="tb-group tb-group--more" :data-title="tbt('More fields')">
 					<MultiselectItem v-show="task.class !== 'PUBLIC' || (!readOnly && tbMoreFields)"
 						:value="classSelect.find( _ => _.type === task.class )"
@@ -256,7 +262,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						@change-value="changeClass" />
 					<TextItem v-show="task.location || (!readOnly && tbMoreFields)"
 						:value="task.location"
-						:property-string="task.location || t('tasks', 'Set a location')"
+						:property-string="task.location ? tbt('Location: {value}', { value: task.location }) : t('tasks', 'Set a location')"
+						:class="{ 'tb-empty': !task.location }"
 						:read-only="readOnly"
 						:color="task.location ? '#4271a6' : null"
 						:task="task"
@@ -267,7 +274,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					</TextItem>
 					<TextItem v-show="task.customUrl || (!readOnly && tbMoreFields)"
 						:value="task.customUrl"
-						:property-string="task.customUrl || t('tasks', 'Set a URL')"
+						:property-string="task.customUrl ? tbt('URL: {value}', { value: task.customUrl }) : t('tasks', 'Set a URL')"
+						:class="{ 'tb-empty': !task.customUrl }"
 						:read-only="readOnly"
 						:color="task.customUrl ? '#4271a6' : null"
 						:task="task"
@@ -305,11 +313,12 @@ import DateTimePickerItem from '../components/AppSidebar/DateTimePickerItem.vue'
 import CalendarPickerItem from '../components/AppSidebar/CalendarPickerItem.vue'
 import MultiselectItem from '../components/AppSidebar/MultiselectItem.vue'
 import RecurrenceItem from '../components/AppSidebar/RecurrenceItem.vue'
-import SliderItem from '../components/AppSidebar/SliderItem.vue'
 import TagsItem from '../components/AppSidebar/TagsItem.vue'
 import TextItem from '../components/AppSidebar/TextItem.vue'
 import TbSidebarNotes from '../tb/components/TbSidebarNotes.vue'
+import { openSelect } from '../tb/openSelect.js'
 import TbPriorityItem from '../tb/components/TbPriorityItem.vue'
+import TbProgressItem from '../tb/components/TbProgressItem.vue'
 import TbAssigneeItem from '../tb/components/TbAssigneeItem.vue'
 import TbSidebarResizer from '../tb/components/TbSidebarResizer.vue'
 import TbDependencies from '../tb/components/TbDependencies.vue'
@@ -347,7 +356,6 @@ import InformationOutline from 'vue-material-design-icons/InformationOutline.vue
 import Magnify from 'vue-material-design-icons/Magnify.vue'
 import MapMarker from 'vue-material-design-icons/MapMarkerOutline.vue'
 import Pencil from 'vue-material-design-icons/PencilOutline.vue'
-import Percent from 'vue-material-design-icons/Percent.vue'
 import Pin from 'vue-material-design-icons/PinOutline.vue'
 import PinOff from 'vue-material-design-icons/PinOffOutline.vue'
 import ChevronDown from 'vue-material-design-icons/ChevronDown.vue'
@@ -383,7 +391,6 @@ export default {
 		Magnify,
 		MapMarker,
 		Pencil,
-		Percent,
 		Pin,
 		Repeat,
 		PinOff,
@@ -391,13 +398,13 @@ export default {
 		Web,
 		NcEmptyContent,
 		MultiselectItem,
-		SliderItem,
 		TagsItem,
 		TextItem,
 		CalendarPickerItem,
 		TbSidebarNotes,
 		TbAssigneeItem,
 		TbPriorityItem,
+		TbProgressItem,
 		TbSidebarResizer,
 		TbDependencies,
 		TbSidebarTitle,
@@ -453,6 +460,8 @@ export default {
 			summarySaved: true,
 			activeTab: this.active === 'app-sidebar-tab-notes' ? 'app-sidebar-tab-details' : this.active,
 			tbMoreFields: false,
+			// Tasks Board: task whose empty tag field was opened
+			tbTagsOpen: null,
 		}
 	},
 	computed: {
@@ -675,9 +684,6 @@ export default {
 			}
 			return null
 		},
-		completeString() {
-			return t('tasks', '{percent} % completed', { percent: this.task.complete })
-		},
 		targetCalendars() {
 			let calendars = this.writableCalendars
 			// Tasks with an access class other than PUBLIC cannot be moved
@@ -739,7 +745,6 @@ export default {
 			'setNote',
 			'setLocation',
 			'setUrl',
-			'setPercentComplete',
 			'addAlarm',
 			'removeAlarm',
 			'updateAlarm',
@@ -796,6 +801,13 @@ export default {
 			} else {
 				this.$router.push({ name: 'collections', params: { collectionId: this.$route.params.collectionId } })
 			}
+		},
+
+		// Tasks Board: open the empty tag field
+		async tbAddTags() {
+			this.tbTagsOpen = this.task.key
+			await this.$nextTick()
+			openSelect(this.$refs.tbTags)
 		},
 
 		openAppSidebarTab(tab) {

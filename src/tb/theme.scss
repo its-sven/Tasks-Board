@@ -736,8 +736,68 @@ $breakpoint-mobile: 1024px;
 		}
 	}
 
-	// Priority: name and value above the control
-	.app-sidebar .tb-prio.property__item {
+	// Rows with a name in front (status, list, person)
+	.tb-named {
+		display: flex;
+		align-items: center;
+		min-width: 0;
+
+		&__name {
+			flex: 0 0 64px;
+			padding-inline-start: 8px;
+			color: var(--color-text-maxcontrast);
+			font-size: 13px;
+		}
+
+		> .property__item {
+			flex: 1 1 auto;
+			min-width: 0;
+		}
+	}
+
+	// The row says "Person" already: no icon, so the field lines up with the list
+	.tb-named .tb-assignee {
+		padding-inline: 4px;
+
+		.tb-assignee__icon {
+			display: none;
+		}
+	}
+
+	// Empty things: one muted line "+ add …"
+	.app-sidebar .tb-empty {
+		color: var(--color-text-maxcontrast) !important;
+
+		.content__name::before {
+			content: '+ ';
+		}
+	}
+
+	// Twice: the button rule of the server (margin: 3px) is more specific
+	.tb-add.tb-add {
+		display: block;
+		width: 100%;
+		min-height: 36px;
+		margin: 0;
+		padding: 0 14px;
+		border: none;
+		border-radius: var(--tb-radius-small);
+		background: transparent;
+		color: var(--color-text-maxcontrast);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+
+		&:hover,
+		&:focus-visible {
+			background-color: var(--color-background-dark);
+			color: var(--color-main-text);
+		}
+	}
+
+	// Priority and progress: name and value above the control
+	.app-sidebar .tb-prio.property__item,
+	.app-sidebar .tb-progress.property__item {
 		display: block;
 		padding: 6px 8px 8px;
 
@@ -864,6 +924,63 @@ $breakpoint-mobile: 1024px;
 
 		&__none.tb-prio__none {
 			background-color: var(--color-main-background);
+		}
+	}
+
+	.tb-progress__bar.tb-progress__bar {
+		appearance: none;
+		display: block;
+		width: 100%;
+		height: 32px;
+		min-height: 32px;
+		margin: 0;
+		padding: 0;
+		border: none;
+		background: transparent;
+		cursor: pointer;
+		touch-action: pan-y;
+
+		&::-webkit-slider-runnable-track {
+			height: 10px;
+			border-radius: 5px;
+			background: linear-gradient(to right, var(--tb-status-progress) var(--tb-percent), var(--color-background-darker) var(--tb-percent));
+		}
+
+		&::-moz-range-track {
+			height: 10px;
+			border-radius: 5px;
+			background: linear-gradient(to right, var(--tb-status-progress) var(--tb-percent), var(--color-background-darker) var(--tb-percent));
+		}
+
+		&::-webkit-slider-thumb {
+			appearance: none;
+			width: 22px;
+			height: 22px;
+			margin-top: -6px;
+			border: 3px solid var(--tb-status-progress);
+			border-radius: 50%;
+			background: var(--color-main-background);
+		}
+
+		&::-moz-range-thumb {
+			width: 16px;
+			height: 16px;
+			border: 3px solid var(--tb-status-progress);
+			border-radius: 50%;
+			background: var(--color-main-background);
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--color-primary-element);
+			outline-offset: 2px;
+		}
+
+		&:disabled {
+			cursor: default;
+
+			&::-webkit-slider-thumb {
+				visibility: hidden;
+			}
 		}
 	}
 

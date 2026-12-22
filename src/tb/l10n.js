@@ -179,6 +179,9 @@ const translations = {
 		'When someone completes a task I assigned': 'Wenn jemand eine Aufgabe erledigt, die ich zugewiesen habe',
 		'The notifications appear at the bell at the top right. Whether you also get an e-mail is set in your personal Nextcloud settings under Notifications.': 'Die Hinweise erscheinen bei der Glocke oben rechts. Ob zusätzlich eine E-Mail kommt, stellst du in deinen persönlichen Nextcloud-Einstellungen unter „Benachrichtigungen“ ein.',
 		'1 = most important': '1 = am wichtigsten',
+		'Add tags': 'Tags hinzufügen',
+		'Location: {value}': 'Ort: {value}',
+		'URL: {value}': 'Link: {value}',
 		// 1.9.0
 		Dates: 'Termine',
 		Assignment: 'Zuordnung',

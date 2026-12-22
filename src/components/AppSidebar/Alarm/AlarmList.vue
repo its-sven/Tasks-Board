@@ -18,7 +18,8 @@
 				@update-alarm="updateAlarm"
 				@remove-alarm="removeAlarm" />
 			<div class="new">
-				<div v-if="alarms.length === 0">
+				<!-- Tasks Board: when editable, the add button alone says enough -->
+				<div v-if="alarms.length === 0 && readOnly">
 					<p>
 						{{ t('tasks', 'No reminders') }}
 					</p>
