@@ -74,18 +74,18 @@ class CollectionsService {
 			// Tasks Board: tasks assigned to the current user
 			[
 				'id' => "assigned",
-				'displayName' => str_starts_with($this->l10n->getLanguageCode(), 'de') ? 'Mir zugewiesen' : 'Assigned to me',
+				'displayName' => $this->tbName(['de' => 'Mir zugewiesen', 'fr' => 'Mes tâches attribuées'], 'Assigned to me'),
 				'show' => 2,
 				'icon' => 'AccountCheckOutline'],
 			// Tasks Board: follow-ups that are due and all waiting tasks
 			[
 				'id' => "followup",
-				'displayName' => str_starts_with($this->l10n->getLanguageCode(), 'de') ? 'Wiedervorlage fällig' : 'Follow-up due',
+				'displayName' => $this->tbName(['de' => 'Wiedervorlage fällig', 'fr' => 'À relancer'], 'Follow-up due'),
 				'show' => 2,
 				'icon' => 'BellAlertOutline'],
 			[
 				'id' => "waiting",
-				'displayName' => str_starts_with($this->l10n->getLanguageCode(), 'de') ? 'Wartet' : 'Waiting',
+				'displayName' => $this->tbName(['de' => 'Wartet', 'fr' => 'En attente'], 'Waiting'),
 				'show' => 2,
 				'icon' => 'TimerSandEmpty'],
 			[
@@ -124,6 +124,17 @@ class CollectionsService {
 			}
 		}
 		return $collections;
+	}
+
+	/**
+	 * Tasks Board: name of a collection added by Tasks Board in the language of the user
+	 *
+	 * @param array<string, string> $names Names by language code
+	 * @param string $default The English name, for all other languages
+	 * @return string
+	 */
+	private function tbName(array $names, string $default):string {
+		return $names[substr($this->l10n->getLanguageCode(), 0, 2)] ?? $default;
 	}
 
 	/**

@@ -4,6 +4,7 @@
     <id>tasks_board</id>
     <name>Tasks Board</name>
     <summary>Tasks with board, table, dashboard and assignments – based on Nextcloud Tasks</summary>
+    <summary lang="fr">Tâches avec kanban, tableau, tableau de bord et attribution, basé sur Nextcloud Tasks</summary>
     <summary lang="de">Aufgaben mit Board, Tabelle, Dashboard und Zuweisung – auf Basis von Nextcloud Tasks</summary>
     <description><![CDATA[Tasks Board is based on the [Nextcloud Tasks](https://github.com/nextcloud/tasks) app and uses the same CalDAV task lists. Both apps can be enabled side by side, so you can try it without moving any data.
 

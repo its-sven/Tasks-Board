@@ -155,7 +155,7 @@ Like the Tasks app, Tasks Board uses the `ETag` HTTP header to detect conflicts.
 
 ### Which languages are supported?
 
-The parts that come from the Tasks app are translated into many languages. The new features are available in English and German so far, more translations are welcome (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+The parts that come from the Tasks app are translated into many languages. The new features are available in English, French and German so far, more translations are welcome (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Contributing
 
