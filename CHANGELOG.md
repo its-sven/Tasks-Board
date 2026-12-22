@@ -2,6 +2,7 @@
 
 ### Fixed
 - Table: typing a due date no longer saves after the first digit. It is saved with Enter, when you leave the field or pick a day in the calendar; Esc discards it
+- Tasks with a time zone (from other apps): changing or moving their dates no longer writes an invalid time that shifts the task. This also applies when completing a repeating task
 
 ### Changed
 - Sidebar: status, priority, progress and dates are on top and dependencies further down. Progress is a bar you set directly. Status, list and person have a name in front, and empty tags and dependencies take one "+ …" line

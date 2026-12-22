@@ -30,6 +30,7 @@ import ICAL from 'ical.js'
 import { matchesAssigneeFilter, readAssignee, syncAssigneePartstat } from '../tb/assignee.js'
 import { readComments } from '../tb/comments.js'
 import { readDependsOn, readLinks } from '../tb/dependencies.js'
+import { writeDate } from '../tb/zones.js'
 import { RecurValue } from '@nextcloud/calendar-js'
 import { randomUUID } from '../utils/crypto.js'
 import {
@@ -551,7 +552,8 @@ export default class Task {
 
 	setStart(start) {
 		if (start) {
-			this.vtodo.updatePropertyWithValue('dtstart', start)
+			// Tasks Board: keep the value valid next to a TZID
+			start = writeDate(this.vtodo, 'dtstart', start)
 		} else {
 			this.vtodo.removeProperty('dtstart')
 			// Remove RRULE when start date is removed (if no due date exists)
@@ -583,7 +585,8 @@ export default class Task {
 
 	setDue(due) {
 		if (due) {
-			this.vtodo.updatePropertyWithValue('due', due)
+			// Tasks Board: keep the value valid next to a TZID
+			due = writeDate(this.vtodo, 'due', due)
 		} else {
 			this.vtodo.removeProperty('due')
 			// Remove RRULE when due date is removed (if no start date exists)
