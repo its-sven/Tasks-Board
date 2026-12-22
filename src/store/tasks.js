@@ -31,6 +31,7 @@ import { parentTask } from '../tb/board.js'
 import { removeAllComments } from '../tb/comments.js'
 import { writeLinks } from '../tb/dependencies.js'
 import { tbBeforeCreateTask } from '../tb/progress.js'
+import { actionFailed, saved, saveFailed } from '../tb/unsaved.js'
 
 import { DateTimeValue, RecurValue } from '@nextcloud/calendar-js'
 import { showError } from '@nextcloud/dialogs'
@@ -899,7 +900,15 @@ const actions = {
 		const vData = ICAL.stringify(task.jCal)
 
 		if (!task.dav) {
-			const response = await task.calendar.dav.createVObject(vData)
+			let response
+			try {
+				response = await task.calendar.dav.createVObject(vData)
+			} catch (error) {
+				// Tasks Board: tell the user, the caller keeps the text
+				actionFailed('create')
+				error.tbReported = true
+				throw error
+			}
 			task.dav = response
 			task.syncStatus = new SyncStatus('success', t('tasks', 'Successfully created the task.'))
 			context.commit('appendTask', task)
@@ -1038,11 +1047,15 @@ const actions = {
 		if (task.dav && dav) {
 			await task.dav.delete()
 				.then(() => {
+					// Tasks Board: nothing left to save
+					saved(task)
 					deleteTaskFromStore()
 				})
 				.catch((error) => {
 					console.debug(error)
 					task.syncStatus = new SyncStatus('error', t('tasks', 'Could not delete the task.'))
+					// Tasks Board: tell the user in every view
+					actionFailed('delete')
 				})
 		} else {
 			deleteTaskFromStore()
@@ -1130,6 +1143,8 @@ const actions = {
 			try {
 				await task.dav.update()
 				task.syncStatus = new SyncStatus('success', t('tasks', 'Task successfully saved to server.'))
+				// Tasks Board: an earlier failure is settled
+				saved(task)
 			} catch (error) {
 				// Wrong etag, we most likely have a conflict
 				if (error && error.status === 412) {
@@ -1140,6 +1155,8 @@ const actions = {
 				} else {
 					task.syncStatus = new SyncStatus('error', t('tasks', 'Could not update the task.'))
 				}
+				// Tasks Board: tell the user in every view, offer to retry
+				saveFailed(context, task)
 			}
 		} else {
 			task.syncStatus = new SyncStatus('conflict', t('tasks', 'Could not update the task because it was changed on the server. Please click to refresh it, local changes will be discarded.'))
@@ -1641,6 +1658,8 @@ const actions = {
 				task.syncStatus = new SyncStatus('success', t('tasks', 'Successfully updated the task.'))
 				task.conflict = false
 				context.commit('updateTask', newTask)
+				// Tasks Board: the task shows the server version again
+				saved(task)
 			})
 			.catch((error) => { throw error })
 	},
@@ -2011,6 +2030,8 @@ const actions = {
 				await context.dispatch('moveTask', { task: subTask, calendar, parent: task })
 			}))
 
+			// Tasks Board: for bulk actions
+			task.tbNotMoved = false
 			await task.dav.move(calendar.dav)
 				.then((response) => {
 					context.commit('deleteTaskFromCalendar', task)
@@ -2024,8 +2045,13 @@ const actions = {
 				})
 				.catch((error) => {
 					console.error(error)
-					showError(t('tasks', 'An error occurred'))
+					// Tasks Board: one message for all, and the task stays where it is
+					actionFailed('move')
+					task.tbNotMoved = true
 				})
+			if (task.calendar !== calendar) {
+				return task
+			}
 		}
 
 		// Set the new parent

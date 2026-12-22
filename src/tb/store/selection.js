@@ -15,6 +15,7 @@ import { isTaskReadOnly } from './board.js'
 import { assigneeOf } from '../assignee.js'
 
 import moment from '@nextcloud/moment'
+import { isUnsaved } from '../unsaved.js'
 
 const state = {
 	/** Selected tasks: task.key => true */
@@ -139,6 +140,16 @@ function withoutSelectedChildren(tasks) {
 	return tasks.filter(task => !task.related || !keys.has(task.calendar.id + '/' + task.related))
 }
 
+/**
+ * @param {object} task The task
+ * @return {Promise<void>} Resolves when no save is running (at most 30 seconds later)
+ */
+async function saveSettled(task) {
+	for (let wait = 0; task.updateRunning && wait < 600; wait++) {
+		await new Promise(resolve => setTimeout(resolve, 50))
+	}
+}
+
 const actions = {
 	/**
 	 * Applies an action to all selected tasks (read-only ones are skipped)
@@ -156,8 +167,10 @@ const actions = {
 		}
 		let changed = 0
 		let failed = 0
+		const touched = []
 		for (const task of tasks) {
 			// One task that fails does not stop the others
+			const before = changed
 			try {
 				switch (action) {
 				case 'complete':
@@ -213,11 +226,26 @@ const actions = {
 					break
 				case 'move':
 					await context.dispatch('moveTask', { task, calendar: value })
-					changed++
+					if (task.tbNotMoved) {
+						failed++
+					} else {
+						changed++
+					}
 					break
 				}
 			} catch (error) {
 				console.error('Could not change ' + task.summary, error)
+				failed++
+			}
+			if (changed > before && action !== 'move') {
+				touched.push(task)
+			}
+		}
+		// Some actions save in the background: count what the server did not accept
+		for (const task of touched) {
+			await saveSettled(task)
+			if (isUnsaved(task)) {
+				changed--
 				failed++
 			}
 		}

@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Fixed
+- When saving, creating, deleting or moving fails, you are told in every view. An unsaved change stays on screen with "Try again" and "Discard changes"; typed text is not lost
 - Table: typing a due date no longer saves after the first digit. It is saved with Enter, when you leave the field or pick a day in the calendar; Esc discards it
 - Times in another time zone (from other apps) are shown in your own time, not as if they were local, and stay in their zone when changed
 - Tasks with a time zone (from other apps): changing or moving their dates no longer writes an invalid time that shifts the task. This also applies when completing a repeating task

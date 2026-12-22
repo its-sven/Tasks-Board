@@ -271,7 +271,10 @@ export default {
 				}
 			} catch (error) {
 				console.error(error)
-				showError(tbt('Could not create the task.'))
+				// The store has told already when the server failed
+				if (!error.tbReported) {
+					showError(tbt('Could not create the task.'))
+				}
 			} finally {
 				this.addingBusy = false
 			}

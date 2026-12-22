@@ -132,18 +132,24 @@ export default {
 
 		async addTasks() {
 			this.creating = true
-			await Promise.all(this.tasksToCreate.tasks.map(task => this.addTaskWithParent(task, this.rootTask?.uid)))
-			this.creating = false
-			this.created = true
+			// Tasks Board: after a failure, the dialog stays and creates the rest on the next try
+			try {
+				await Promise.all(this.tasksToCreate.tasks.map(task => this.addTaskWithParent(task, this.rootTask?.uid)))
+				this.created = true
+			} finally {
+				this.creating = false
+			}
 		},
 
 		async addTaskWithParent(task, parentUid) {
-			const newParent = await this.createTask({
+			// Tasks Board: not twice when this is a second try
+			const newParent = task.tbCreated || await this.createTask({
 				summary: task.summary,
 				calendar: this.calendar,
 				related: parentUid,
 				...this.tasksAdditionalProperties,
 			})
+			task.tbCreated = newParent
 			await Promise.all(task.children.map(child => this.addTaskWithParent(child, newParent?.uid)))
 		},
 	},

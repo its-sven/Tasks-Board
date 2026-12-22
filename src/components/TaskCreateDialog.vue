@@ -190,9 +190,13 @@ export default {
 				note: this.pendingDescription,
 				calendar: this.pendingCalendar,
 			}
-			this.newTask = await this.createTask(task)
-			this.creating = false
-			this.created = true
+			// Tasks Board: keep the form with its text when the server fails
+			try {
+				this.newTask = await this.createTask(task)
+				this.created = true
+			} finally {
+				this.creating = false
+			}
 		},
 		openNewTask() {
 			window.location = generateUrl('apps/' + appName) + `/#/calendars/${this.pendingCalendar.id}/tasks/${this.newTask.uri}`
