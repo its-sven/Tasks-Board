@@ -34,6 +34,17 @@ export function getRenderer() {
 			.use(emoji)
 			.use(Mila, { attrs: { target: '_blank', rel: 'nofollow noopener noreferrer' } })
 			.use(Mitl, { enabled: true })
+		// Source lines of each block, for editing where the note was tapped
+		renderer.core.ruler.push('tb_source_lines', state => {
+			if (!state.env.lines) {
+				return
+			}
+			for (const token of state.tokens) {
+				if (token.map && token.type !== 'inline') {
+					token.attrSet('data-line', token.map.join(','))
+				}
+			}
+		})
 	}
 	return renderer
 }
@@ -42,10 +53,11 @@ export function getRenderer() {
  * Renders a note to sanitized HTML
  *
  * @param {string} text The markdown
+ * @param {object} env { lines: true } marks blocks with their source lines
  * @return {string} HTML
  */
-export function renderNote(text) {
-	return DOMPurify.sanitize(getRenderer().render(text || ''))
+export function renderNote(text, env = {}) {
+	return DOMPurify.sanitize(getRenderer().render(text || '', { ...env }))
 }
 
 /**

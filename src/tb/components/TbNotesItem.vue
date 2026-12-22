@@ -92,6 +92,7 @@ The note is saved exactly as typed (plain markdown).
 <script>
 import { applyFormat, continueList, MAX_RENDER_SIZE, renderNote, toggleTaskItem } from '../markdown.js'
 import { tbt } from '../l10n.js'
+import { clickTarget, keepLineAt, scrollParent } from '../noteCaret.js'
 
 import { translate as t } from '@nextcloud/l10n'
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
@@ -240,7 +241,7 @@ export default {
 			if (text.length > MAX_RENDER_SIZE) {
 				return '<p>' + escapeHtml(text.slice(0, MAX_RENDER_SIZE)) + '</p>'
 			}
-			let html = renderNote(text)
+			let html = renderNote(text, { lines: true })
 			if (disableCheckboxes) {
 				html = html.replace(/<input class="task-list-item-checkbox"/g, '<input disabled="" class="task-list-item-checkbox"')
 			}
@@ -265,21 +266,38 @@ export default {
 			if (target.closest('a') || this.readOnly) {
 				return
 			}
-			this.startEditing()
+			const source = this.value || ''
+			this.startEditing(source.length > MAX_RENDER_SIZE
+				? null
+				: clickTarget($event.currentTarget, source, $event.clientX, $event.clientY))
 		},
 		onEditRequest() {
 			if (!this.readOnly && !this.editing) {
 				this.startEditing()
 			}
 		},
-		async startEditing() {
+		/**
+		 * @param {{offset: number, top: number}|null} target Where the note was tapped
+		 */
+		async startEditing(target = null) {
 			this.draft = this.value || ''
 			this.original = this.draft
 			this.editing = true
 			this.$emit('editing', true)
 			await this.$nextTick()
-			this.$refs.textarea?.focus()
+			const textarea = this.$refs.textarea
+			if (!textarea) {
+				return
+			}
+			if (!target) {
+				textarea.focus()
+				this.autoGrow()
+				return
+			}
 			this.autoGrow()
+			textarea.focus({ preventScroll: true })
+			textarea.setSelectionRange(target.offset, target.offset)
+			keepLineAt(textarea, target.offset, target.top)
 		},
 		save(task) {
 			if (this.draft !== this.original) {
@@ -304,8 +322,14 @@ export default {
 			if (!textarea) {
 				return
 			}
+			// Shrinking for the measurement must not move the sidebar
+			const scroller = scrollParent(textarea)
+			const scrollTop = scroller?.scrollTop
 			textarea.style.height = 'auto'
 			textarea.style.height = Math.max(textarea.scrollHeight, 160) + 'px'
+			if (scroller) {
+				scroller.scrollTop = scrollTop
+			}
 		},
 		async replace({ text, start, end }) {
 			this.draft = text
@@ -373,6 +397,7 @@ export default {
 	&__viewer {
 		min-height: 64px;
 		padding: 8px 10px;
+		line-height: 1.5;
 		border-radius: var(--tb-radius, 10px);
 		border: 1px solid transparent;
 		transition: border-color 120ms ease, background-color 120ms ease;
@@ -431,9 +456,11 @@ export default {
 		min-height: 160px;
 		margin: 0;
 		resize: vertical;
-		font-family: var(--font-face-monospace, monospace);
-		font-size: 13px;
-		line-height: 1.6;
+		// Same type as the rendered note, so the text does not jump
+		font-family: inherit;
+		font-size: var(--default-font-size);
+		line-height: 1.5;
+		letter-spacing: normal;
 		padding: 8px 10px;
 		overflow: hidden;
 		border: none !important;

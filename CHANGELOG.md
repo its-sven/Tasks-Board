@@ -1,3 +1,8 @@
+## Unreleased
+
+### Changed
+- Notes: a tap in the note puts the cursor where you tapped, and that line stays where it is. The editor uses the same font and line spacing as the note
+
 ## 1.7.1 - 2026-12-09
 
 ### Fixed
