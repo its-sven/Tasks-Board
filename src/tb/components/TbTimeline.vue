@@ -445,7 +445,7 @@ export default {
 			return value === 'assignee' || (value === 'calendar' && this.collectionId) ? value : 'none'
 		},
 		leftWidth() {
-			return this.touch ? 150 : 240 + this.columns.reduce((sum, column) => sum + column.width, 0)
+			return this.touch ? 190 : 240 + this.columns.reduce((sum, column) => sum + column.width, 0)
 		},
 		include() {
 			return tableSubtaskFilter(this.collectionId, this.showClosed)

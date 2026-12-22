@@ -130,7 +130,7 @@ export function importMessage(result, tbt) {
 		parts.push(tbt('{count} failed', { count: failed }))
 	}
 	if (other) {
-		parts.push(tbt('{count} other entries (e.g. events) ignored', { count: other }))
+		parts.push(other === 1 ? tbt('1 other entry (e.g. an event) ignored') : tbt('{count} other entries (e.g. events) ignored', { count: other }))
 	}
 	return tbt('Import:') + ' ' + parts.join(', ')
 }

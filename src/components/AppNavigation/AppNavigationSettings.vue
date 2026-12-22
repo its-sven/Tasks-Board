@@ -204,7 +204,7 @@ li {
 
 	&.collection {
 		> .material-design-icon {
-			margin-right: 12px;
+			margin-right: 8px;
 		}
 
 		.label-container {
@@ -225,6 +225,20 @@ li {
 
 		select {
 			flex-shrink: 0;
+			// Tasks Board: just wide enough for the longest option
+			width: 106px;
+			min-width: 0;
+			padding-inline: 6px 20px !important;
+			font-size: 13px;
+		}
+
+		// Tasks Board: long names take two lines instead of being cut off
+		.label-container,
+		label {
+			white-space: normal;
+			overflow: visible;
+			text-overflow: clip;
+			line-height: 1.3;
 		}
 	}
 

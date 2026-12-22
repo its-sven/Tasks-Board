@@ -127,5 +127,23 @@ export default {
 			display: none;
 		}
 	}
+
+	// Phones: 44 px to tap; the height comes from an invisible area, the bar stays flat
+	@media only screen and (max-width: 600px) {
+		&__option {
+			position: relative;
+			justify-content: center;
+			width: 44px;
+			min-width: 44px;
+			margin: 0 !important;
+			padding: 0;
+
+			&::before {
+				content: '';
+				position: absolute;
+				inset: -6px 0;
+			}
+		}
+	}
 }
 </style>

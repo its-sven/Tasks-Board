@@ -852,8 +852,8 @@ export default {
 			max-width: 440px;
 
 			@media only screen and (max-width: 600px) {
-				min-width: 160px;
-				max-width: 200px;
+				min-width: 232px;
+				max-width: 232px;
 			}
 		}
 

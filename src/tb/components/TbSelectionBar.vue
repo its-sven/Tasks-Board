@@ -368,7 +368,7 @@ export default {
 					showError(tbt('{failed} of {total} tasks could not be changed.', { failed, total }))
 				}
 				if (changed || !failed) {
-					showSuccess(tbt('{count} tasks changed', { count: changed }))
+					showSuccess(changed === 1 ? tbt('1 task changed') : tbt('{count} tasks changed', { count: changed }))
 				}
 			} catch (error) {
 				console.error(error)

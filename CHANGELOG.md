@@ -1,9 +1,14 @@
 ## Unreleased
 
 ### Changed
-- Sidebar: status, priority, progress and dates are on top and dependencies further down. Progress is a bar you set directly. Status, list and person have a name in front, and empty tags and dependencies take one "+ …" line
+- Sidebar: status, priority, progress and dates are on top and dependencies further down. Progress is a bar you set directly, in steps of 5; other values stay until you move it. Status, list and person have a name in front, and empty tags and dependencies take one "+ …" line
 - Priority in the sidebar: all values 1 to 9, grouped into Important (1–4), Normal (5) and Someday (6–9), plus "None". One tap saves
 - Notes: a tap in the note puts the cursor where you tapped, and that line stays where it is. The editor uses the same font and line spacing as the note
+- Sidebar: the priority values are easier to tell apart (strong to light within a group), all "+ …" lines look alike and long texts wrap instead of being cut off
+- Phones: the view switcher, the arrow for subtasks and the buttons at the top of the sidebar are bigger to tap, and the table and the timeline show more of the task names
+
+### Fixed
+- "1 task changed" and "1 other entry ignored" use the singular, and the names of the smart collections in the settings are no longer cut off
 
 ## 1.7.1 - 2026-12-09
 
