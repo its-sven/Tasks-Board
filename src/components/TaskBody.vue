@@ -1010,6 +1010,11 @@ $breakpoint-mobile: 1024px;
 		flex-wrap: nowrap;
 		align-items: center;
 		height: var(--default-clickable-area);
+		// Tasks Board: rows outside the window are not laid out and painted.
+		// Not below 601px, where the rows have no fixed height (tb/theme.scss)
+		@media only screen and (min-width: 601px) {
+			content-visibility: auto;
+		}
 		position: relative;
 		background-color: var(--color-main-background);
 		border-top: 1px solid var(--color-border);
