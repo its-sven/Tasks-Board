@@ -31,6 +31,7 @@ import { parentTask } from '../tb/board.js'
 import { removeAllComments } from '../tb/comments.js'
 import { writeLinks } from '../tb/dependencies.js'
 import { tbBeforeCreateTask } from '../tb/progress.js'
+import { loadAllSubtasks } from '../tb/orphans.js'
 import { advanceSeries } from '../tb/recurrence.js'
 import { actionFailed, saved, saveFailed } from '../tb/unsaved.js'
 
@@ -996,24 +997,40 @@ const actions = {
 				context.state.deleteInterval = null
 			}
 		}
+		// Tasks Board: the task stays when it or one of its subtasks cannot be deleted
+		/**
+		 * @param {Error} error Why
+		 * @return {boolean} False, for the parent task
+		 */
+		function deletionFailed(error) {
+			console.debug(error)
+			task.syncStatus = new SyncStatus('error', t('tasks', 'Could not delete the task.'))
+			actionFailed('delete')
+			return false
+		}
+		// Tasks Board: completed subtasks are usually not loaded, do not leave them behind
+		if (task.dav && dav) {
+			try {
+				await loadAllSubtasks(context, task)
+			} catch (error) {
+				return deletionFailed(error)
+			}
+		}
 		// Delete all subtasks first
-		await Promise.all(Object.values(task.subTasks).map(async (subTask) => {
-			await context.dispatch('deleteTask', { task: subTask, dav: true })
-		}))
+		const deleted = await Promise.all(Object.values(task.subTasks).map((subTask) =>
+			context.dispatch('deleteTask', { task: subTask, dav: true })))
+		if (deleted.includes(false)) {
+			return false
+		}
 		// Only local delete if the task does not exist on the server
 		if (task.dav && dav) {
-			await task.dav.delete()
+			return await task.dav.delete()
 				.then(() => {
 					// Tasks Board: nothing left to save
 					saved(task)
 					deleteTaskFromStore()
 				})
-				.catch((error) => {
-					console.debug(error)
-					task.syncStatus = new SyncStatus('error', t('tasks', 'Could not delete the task.'))
-					// Tasks Board: tell the user in every view
-					actionFailed('delete')
-				})
+				.catch(deletionFailed)
 		} else {
 			deleteTaskFromStore()
 		}

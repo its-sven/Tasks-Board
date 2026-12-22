@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Fixed
+- Deleting a task also deletes its completed subtasks, even when they are hidden
 - Completing a repeating task with fixed weekdays moves the start to the right day and keeps the time between start and due date
 - Repeating tasks limited to a number of times end after that number
 - Repeating tasks with an end date can be completed; after the last date the task stays completed
