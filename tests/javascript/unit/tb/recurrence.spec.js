@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { nextOccurrence } from '../../../../src/tb/recurrence.js'
+import Task from '../../../../src/models/task.js'
+import { countDown, nextOccurrence, storedRule } from '../../../../src/tb/recurrence.js'
 
 import ICAL from 'ical.js'
 import { describe, expect, it } from 'vitest'
@@ -32,5 +33,29 @@ describe('series with UNTIL', () => {
 		const at = offset => rule('FREQ=WEEKLY;UNTIL=' + ICAL.Time.fromJSDate(new Date(next.getTime() + offset), true).toICALString())
 		expect(nextOccurrence(at(0), time('2026-12-21T09:00:00'))).not.toBe(null)
 		expect(nextOccurrence(at(-60000), time('2026-12-21T09:00:00'))).toBe(null)
+	})
+})
+
+/**
+ * @param {string[]} lines Lines of the VTODO
+ * @return {Task}
+ */
+function task(lines) {
+	return new Task(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//test', 'BEGIN:VTODO', 'UID:series',
+		...lines, 'END:VTODO', 'END:VCALENDAR'].join('\r\n'), {})
+}
+
+describe('series with COUNT', () => {
+	it.each([1, 2, 3, 5])('has COUNT=%i instances', (count) => {
+		const item = task(['DUE;VALUE=DATE:20261221', 'RRULE:FREQ=WEEKLY;COUNT=' + count])
+		let done = 1
+		// The last instance completes the task, every other one counts down
+		while (storedRule(item).count > 1) {
+			countDown(item)
+			done++
+		}
+		expect(done).toBe(count)
+		expect(ICAL.stringify(item.jCal)).toContain('RRULE:FREQ=WEEKLY;COUNT=1')
+		expect(item.recurrenceRule.count).toBe(1)
 	})
 })

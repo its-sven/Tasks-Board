@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Fixed
+- Repeating tasks limited to a number of times end after that number
 - Repeating tasks with an end date can be completed; after the last date the task stays completed
 - When saving, creating, deleting or moving fails, you are told in every view. An unsaved change stays on screen with "Try again" and "Discard changes"; typed text is not lost
 - Table: typing a due date no longer saves after the first digit. It is saved with Enter, when you leave the field or pick a day in the calendar; Esc discards it

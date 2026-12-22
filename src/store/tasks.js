@@ -31,7 +31,7 @@ import { parentTask } from '../tb/board.js'
 import { removeAllComments } from '../tb/comments.js'
 import { writeLinks } from '../tb/dependencies.js'
 import { tbBeforeCreateTask } from '../tb/progress.js'
-import { nextOccurrence } from '../tb/recurrence.js'
+import { countDown, nextOccurrence, storedRule } from '../tb/recurrence.js'
 import { actionFailed, saved, saveFailed } from '../tb/unsaved.js'
 import { zoneOf } from '../tb/zones.js'
 
@@ -1887,7 +1887,8 @@ const actions = {
 			}
 
 			// Convert RecurValue to ICAL.Recur to get the iterator
-			const icalRecur = freshTask.recurrenceRule.recurrenceRuleValue.toICALJs()
+			// Tasks Board: the rule as stored, the model keeps the one it was loaded with
+			const icalRecur = storedRule(freshTask)
 
 			// Check if recurrence rule has a COUNT limit
 			// When using COUNT, the iterator counts from startTime, which breaks when we
@@ -1966,15 +1967,8 @@ const actions = {
 				freshTask.setCompleted(false)
 				freshTask.setStatus(null)
 
-				// Decrement COUNT if the rule has a count limit
-				// This ensures the count reflects remaining occurrences
-				if (hasCountLimit) {
-					const rruleProp = freshTask.vtodo.getFirstProperty('rrule')
-					if (rruleProp) {
-						const rruleValue = rruleProp.getFirstValue()
-						rruleValue.count = rruleValue.count - 1
-					}
-				}
+				// Tasks Board: one instance less is left
+				countDown(freshTask)
 
 				// Save the updated master task
 				await context.dispatch('updateTask', freshTask)
