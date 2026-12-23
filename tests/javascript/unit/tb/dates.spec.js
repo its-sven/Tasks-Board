@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 Sven Würth
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import { isOverdue, shortDate, shortFormat } from '../../../../src/tb/dates.js'
+import { fieldDate, isOverdue, shortDate, shortFormat } from '../../../../src/tb/dates.js'
 
 import moment from '@nextcloud/moment'
 import { describe, expect, it } from 'vitest'
@@ -50,5 +50,25 @@ describe('overdue', () => {
 		expect(isOverdue(makeTask(calendar, { uid: 'od3', due: now.clone().subtract(3, 'days'), status: 'COMPLETED', completed: now }), now)).toBe(false)
 		expect(isOverdue(makeTask(calendar, { uid: 'od4', due: now.clone().subtract(3, 'days'), status: 'CANCELLED' }), now)).toBe(false)
 		expect(isOverdue(makeTask(calendar, { uid: 'od5' }), now)).toBe(false)
+	})
+})
+
+describe('date in a named field', () => {
+	const now = moment('2026-10-24 15:00')
+
+	it('says today and tomorrow, otherwise the date', () => {
+		expect(fieldDate(moment('2026-10-24 08:00'), true, now)).toBe('Today')
+		expect(fieldDate(moment('2026-10-25 23:00'), true, now)).toBe('Tomorrow')
+		const later = moment('2026-10-27 08:00')
+		expect(fieldDate(later, true, now)).toBe(later.format('ll'))
+		const before = moment('2026-10-23 23:59')
+		expect(fieldDate(before, true, now)).toBe(before.format('ll'))
+	})
+
+	it('adds the time unless all day, nothing without a date', () => {
+		const value = moment('2026-10-24 18:30')
+		expect(fieldDate(value, false, now)).toBe('Today, ' + value.format('LT'))
+		expect(fieldDate(moment.invalid())).toBe('')
+		expect(fieldDate(null)).toBe('')
 	})
 })

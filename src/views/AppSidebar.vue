@@ -49,64 +49,74 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						<span class="tb-named__name">{{ tbt('Status') }}</span>
 						<TbStatusItem :task="task" :disabled="readOnly" />
 					</div>
-					<DateTimePickerItem v-show="task.completed"
-						:date="task.completedDateMoment"
-						:value="newCompletedDate"
-						:property-string="completedString"
-						:read-only="readOnly"
-						:task="task"
-						:check-overdue="false"
-						@set-value="changeCompletedDate">
-						<template #icon>
-							<CalendarCheck :size="20" />
-						</template>
-					</DateTimePickerItem>
+					<div v-show="task.completed" class="tb-named">
+						<span class="tb-named__name">{{ tbt('Completed') }}</span>
+						<DateTimePickerItem :date="task.completedDateMoment"
+							:value="newCompletedDate"
+							:property-string="tbDateText(task.completedDateMoment, false)"
+							:read-only="readOnly"
+							:task="task"
+							:check-overdue="false"
+							@set-value="changeCompletedDate">
+							<template #icon>
+								<CalendarCheck :size="20" />
+							</template>
+						</DateTimePickerItem>
+					</div>
 					<!-- Tasks Board: every value one tap away, progress as a bar -->
 					<TbPriorityItem v-show="!readOnly || task.priority" :task="task" :read-only="readOnly" />
 					<TbProgressItem v-show="!readOnly || task.complete" :task="task" :read-only="readOnly" />
 				</div>
 				<div v-if="!readOnly || task.start || task.due" class="tb-group tb-group--dates" :data-title="tbt('Dates')">
-					<DateTimePickerItem v-show="!readOnly || task.start"
-						:date="task.startMoment"
-						:class="{ 'tb-empty': !task.startMoment.isValid() }"
-						:value="newStartDate"
-						:all-day="allDay"
-						:property-string="startDateString"
-						:read-only="readOnly"
-						:task="task"
-						@editing="(editing) => editingStart = editing"
-						@set-value="setStartDate">
-						<template #icon>
-							<CalendarStart :size="20" />
-						</template>
-					</DateTimePickerItem>
-					<DateTimePickerItem v-show="!readOnly || task.due"
-						:date="task.dueMoment"
-						:class="{ 'tb-empty': !task.dueMoment.isValid() }"
-						:value="newDueDate"
-						:all-day="allDay"
-						:property-string="dueDateString"
-						:read-only="readOnly"
-						:task="task"
-						@editing="(editing) => editingDue = editing"
-						@set-value="setDueDate">
-						<template #icon>
-							<CalendarEnd :size="20" />
-						</template>
-					</DateTimePickerItem>
-					<CheckboxItem v-show="showAllDayToggle"
-						id="allDayToggle"
-						:checked="allDay"
-						:read-only="readOnly"
-						:property-string="t('tasks', 'All day')"
-						@set-checked="toggleAllDay(task)" />
-					<RecurrenceItem v-show="(task.start || task.due) && (!readOnly || task.isRecurring)"
-						:task="task"
-						:read-only="readOnly">
-						<template #icon>
-							<Repeat :size="20" />
-						</template>
-					</RecurrenceItem>
+					<div v-show="!readOnly || task.start" class="tb-named">
+						<span class="tb-named__name">{{ tbt('Start') }}</span>
+						<DateTimePickerItem :date="task.startMoment"
+							:class="{ 'tb-empty': !task.startMoment.isValid() }"
+							:value="newStartDate"
+							:all-day="allDay"
+							:property-string="tbDateText(task.startMoment, allDay)"
+							:read-only="readOnly"
+							:task="task"
+							@editing="(editing) => editingStart = editing"
+							@set-value="setStartDate">
+							<template #icon>
+								<CalendarStart :size="20" />
+							</template>
+						</DateTimePickerItem>
+					</div>
+					<div v-show="!readOnly || task.due" class="tb-named">
+						<span class="tb-named__name">{{ tbt('Due') }}</span>
+						<DateTimePickerItem :date="task.dueMoment"
+							:class="{ 'tb-empty': !task.dueMoment.isValid() }"
+							:value="newDueDate"
+							:all-day="allDay"
+							:property-string="tbDateText(task.dueMoment, allDay)"
+							:read-only="readOnly"
+							:task="task"
+							@editing="(editing) => editingDue = editing"
+							@set-value="setDueDate">
+							<template #icon>
+								<CalendarEnd :size="20" />
+							</template>
+						</DateTimePickerItem>
+					</div>
+					<div v-show="showAllDayToggle" class="tb-named">
+						<span class="tb-named__name" />
+						<CheckboxItem id="allDayToggle"
+							:checked="allDay"
+							:read-only="readOnly"
+							:property-string="t('tasks', 'All day')"
+							@set-checked="toggleAllDay(task)" />
+					</div>
+					<div v-show="(task.start || task.due) && (!readOnly || task.isRecurring)" class="tb-named">
+						<span class="tb-named__name">{{ tbt('Repeat') }}</span>
+						<RecurrenceItem :task="task"
+							:read-only="readOnly">
+							<template #icon>
+								<Repeat :size="20" />
+							</template>
+						</RecurrenceItem>
+					</div>
 				</div>
 				<div class="tb-group tb-group--assignment" :data-title="tbt('Assignment')">
 					<div class="tb-named">
@@ -253,38 +263,42 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				<!-- Tasks Board: what the task waits for and what comes after it -->
 				<TbDependencies :task="task" :read-only="readOnly" />
 				<div v-if="(!readOnly && hiddenFieldCount) || task.class !== 'PUBLIC' || task.location || task.customUrl" class="tb-group tb-group--more" :data-title="tbt('More fields')">
-					<MultiselectItem v-show="task.class !== 'PUBLIC' || (!readOnly && tbMoreFields)"
-						:value="classSelect.find( _ => _.type === task.class )"
-						:options="classSelect"
-						:disabled="readOnly || task.calendar.isSharedWithMe"
-						:title="task.calendar.isSharedWithMe ? t('tasks', 'Selecting a classification is forbidden, because the task was shared with you.') : null"
-						:placeholder="t('tasks', 'Select a classification')"
-						icon="IconEye"
-						@change-value="changeClass" />
-					<TextItem v-show="task.location || (!readOnly && tbMoreFields)"
-						:value="task.location"
-						:property-string="task.location ? tbt('Location: {value}', { value: task.location }) : t('tasks', 'Set a location')"
-						:class="{ 'tb-empty': !task.location }"
-						:read-only="readOnly"
-						:color="task.location ? '#4271a6' : null"
-						:task="task"
-						@set-value="({task, value}) => setLocation({ task, location: value })">
-						<template #icon>
-							<MapMarker :size="20" />
-						</template>
-					</TextItem>
-					<TextItem v-show="task.customUrl || (!readOnly && tbMoreFields)"
-						:value="task.customUrl"
-						:property-string="task.customUrl ? tbt('URL: {value}', { value: task.customUrl }) : t('tasks', 'Set a URL')"
-						:class="{ 'tb-empty': !task.customUrl }"
-						:read-only="readOnly"
-						:color="task.customUrl ? '#4271a6' : null"
-						:task="task"
-						@set-value="({task, value}) => setUrl({ task, url: value })">
-						<template #icon>
-							<Web :size="20" />
-						</template>
-					</TextItem>
+					<div v-show="task.class !== 'PUBLIC' || (!readOnly && tbMoreFields)" class="tb-named">
+						<span class="tb-named__name">{{ tbt('Visibility') }}</span>
+						<MultiselectItem :value="classSelect.find( _ => _.type === task.class )"
+							:options="classSelect"
+							:disabled="readOnly || task.calendar.isSharedWithMe"
+							:title="task.calendar.isSharedWithMe ? t('tasks', 'Selecting a classification is forbidden, because the task was shared with you.') : null"
+							:placeholder="t('tasks', 'Select a classification')"
+							icon="IconEye"
+							@change-value="changeClass" />
+					</div>
+					<div v-show="task.location || (!readOnly && tbMoreFields)" class="tb-named">
+						<span class="tb-named__name">{{ tbt('Location') }}</span>
+						<TextItem :value="task.location"
+							:property-string="task.location || t('tasks', 'Set a location')"
+							:class="{ 'tb-empty': !task.location }"
+							:read-only="readOnly"
+							:task="task"
+							@set-value="({task, value}) => setLocation({ task, location: value })">
+							<template #icon>
+								<MapMarker :size="20" />
+							</template>
+						</TextItem>
+					</div>
+					<div v-show="task.customUrl || (!readOnly && tbMoreFields)" class="tb-named">
+						<span class="tb-named__name">{{ tbt('Link') }}</span>
+						<TextItem :value="task.customUrl"
+							:property-string="task.customUrl || t('tasks', 'Set a URL')"
+							:class="{ 'tb-empty': !task.customUrl }"
+							:read-only="readOnly"
+							:task="task"
+							@set-value="({task, value}) => setUrl({ task, url: value })">
+							<template #icon>
+								<Web :size="20" />
+							</template>
+						</TextItem>
+					</div>
 					<button v-if="!readOnly && hiddenFieldCount"
 						type="button"
 						class="tb-more-fields"
@@ -334,7 +348,7 @@ import { tagOptions } from '../tb/taglist.js'
 import TaskCheckbox from '../components/TaskCheckbox.vue'
 import { mapICALAlarmsToAlarmObjects } from '../models/alarm.js'
 import Task from '../models/task.js'
-import { startDateString, dueDateString } from '../utils/dateStrings.js'
+import { fieldDate } from '../tb/dates.js'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { translate as t, translatePlural as n } from '@nextcloud/l10n'
@@ -659,20 +673,6 @@ export default {
 			}
 			return null
 		},
-		startDateString() {
-			if (this.task.startMoment.isValid()) {
-				return startDateString(this.task)
-			} else {
-				return t('tasks', 'Set start date')
-			}
-		},
-		dueDateString() {
-			if (this.task.dueMoment.isValid()) {
-				return dueDateString(this.task)
-			} else {
-				return t('tasks', 'Set due date')
-			}
-		},
 		showAllDayToggle() {
 			return !this.readOnly && (this.task.due || this.task.start || this.editingStart || this.editingDue)
 		},
@@ -739,6 +739,17 @@ export default {
 		t,
 		n,
 		tbt,
+
+		/**
+		 * Tasks Board: the name is in front of the row, so only the date itself
+		 *
+		 * @param {object} date The moment
+		 * @param {boolean} allDay Without the time
+		 * @return {string}
+		 */
+		tbDateText(date, allDay) {
+			return fieldDate(date, allDay) || t('tasks', 'Set date')
+		},
 
 		...mapActions([
 			'scheduleTaskDeletion',

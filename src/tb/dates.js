@@ -42,6 +42,23 @@ export function shortDate(value, withYear = false) {
 }
 
 /**
+ * The date in a field that already has a name in front: Today, Tomorrow or the long date
+ *
+ * @param {moment.Moment} value The date
+ * @param {boolean} allDay Without the time
+ * @param {moment.Moment} now The current time
+ * @return {string} '' for an invalid date
+ */
+export function fieldDate(value, allDay = false, now = moment()) {
+	if (!value || !value.isValid()) {
+		return ''
+	}
+	const days = value.clone().startOf('day').diff(now.clone().startOf('day'), 'days', true)
+	const day = { 0: tbt('Today'), 1: tbt('Tomorrow') }[Math.round(days)] ?? value.format('ll')
+	return allDay ? day : day + ', ' + value.format('LT')
+}
+
+/**
  * Overdue: an open task whose due date has passed. With a time it is overdue
  * from that minute on, an all-day task from the next day on.
  *

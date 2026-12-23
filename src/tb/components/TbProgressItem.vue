@@ -10,10 +10,7 @@ Saved when released; with the keyboard shortly after the last key or on leaving.
 -->
 <template>
 	<div class="property__item tb-progress" :class="{ 'property__item--readonly': readOnly }">
-		<div class="tb-field__head">
-			<span class="tb-field__name">{{ tbt('Progress') }}</span>
-			<span class="tb-field__value" :class="{ 'tb-field__value--empty': !shown }">{{ t('tasks', '{percent} % completed', { percent: shown }) }}</span>
-		</div>
+		<span class="tb-named__name">{{ tbt('Progress') }}</span>
 		<input type="range"
 			class="tb-progress__bar"
 			min="0"
@@ -31,14 +28,13 @@ Saved when released; with the keyboard shortly after the last key or on leaving.
 			@pointerup="schedule"
 			@pointercancel="cancel"
 			@blur="flush">
+		<span class="tb-progress__value" :class="{ 'tb-progress__value--empty': !shown }">{{ shown }} %</span>
 	</div>
 </template>
 
 <script>
 import { tbt } from '../l10n.js'
 import { clampPercent, snapPercent, stepPercent } from '../percent.js'
-
-import { translate as t } from '@nextcloud/l10n'
 
 export default {
 	name: 'TbProgressItem',
@@ -73,7 +69,6 @@ export default {
 		this.flush()
 	},
 	methods: {
-		t,
 		tbt,
 		onInput($event) {
 			this.draft = snapPercent($event.target.value)

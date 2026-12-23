@@ -750,40 +750,167 @@ $breakpoint-mobile: 1024px;
 		}
 	}
 
-	// Rows with a name in front (status, list, person)
-	.tb-named {
+	// One row for every field: the name on the left, the value on the right
+	.tb-named,
+	.app-sidebar .tb-progress.property__item {
 		display: flex;
 		align-items: center;
 		min-width: 0;
+		min-height: 40px;
+	}
 
-		&__name {
-			flex: 0 0 64px;
+	.tb-named__name,
+	.tb-prio .tb-field__name {
+		flex: 0 0 104px;
+		box-sizing: border-box;
+		padding-inline: 8px 4px;
+		color: var(--color-text-maxcontrast);
+		font-size: 13px;
+	}
+
+	.tb-named {
+		> .property__item {
+			flex: 1 1 auto;
+			width: auto;
+			min-width: 0;
+		}
+
+		// The name says it already, so no icon in front of the value
+		.property__item .content__icon,
+		.tb-assignee__icon {
+			display: none !important;
+		}
+
+		> .property__item,
+		> .tb-assignee {
+			margin: 0;
+			padding: 0 !important;
+		}
+
+		// Nextcloud gives selects at least 260px, more than there is next to the name
+		.v-select.select {
+			min-width: 0 !important;
+			width: 100%;
+			margin: 0 !important;
+		}
+
+		// Every value starts on the same line, with or without an icon
+		.item__content {
 			padding-inline-start: 8px;
-			color: var(--color-text-maxcontrast);
-			font-size: 13px;
+		}
+
+		:is(.multiselect-picker-option, .calendar-picker-option) {
+			gap: 8px;
+
+			> * {
+				margin-inline: 0 !important;
+			}
+		}
+
+		.multiselect-picker-option__icon {
+			flex: 0 0 20px !important;
+			width: 20px !important;
+			min-width: 0 !important;
+		}
+
+		.property__item {
+			color: var(--color-main-text);
+		}
+
+		.property__item--overdue {
+			color: var(--tb-viz-overdue);
+			font-weight: 600;
+		}
+	}
+
+	// While editing, the inputs get the whole width below the name
+	.tb-named:has(.content__input) {
+		flex-wrap: wrap;
+		padding-block: 6px;
+
+		> .tb-named__name {
+			flex-basis: 100%;
 		}
 
 		> .property__item {
-			flex: 1 1 auto;
+			flex-basis: 100%;
+			align-items: center;
+		}
+
+		.content__input {
+			flex-wrap: nowrap;
 			min-width: 0;
 		}
 	}
 
-	// The row says "Person" already: no icon, so the field lines up with the list
-	.tb-named .tb-assignee {
-		padding-inline: 4px;
-
-		.tb-assignee__icon {
+	// Tags, reminders and dependencies: the heading of the box says what it is, so no icons,
+	// everything starts below the names
+	.app-sidebar .tb-group {
+		.tb-add > .material-design-icon,
+		.component > .component__icon,
+		.multiselect__icon {
 			display: none;
+		}
+
+		.tb-add.tb-add {
+			padding-inline: 8px;
+		}
+
+		> .component {
+			padding: 0;
+			border-bottom: none;
+		}
+
+		.component .component__items {
+			padding: 0;
+		}
+
+		.component .new .button-vue {
+			padding-inline: 8px !important;
+		}
+
+		.alarm-item {
+			padding-inline-start: 8px;
+		}
+
+		.tb-deps__part {
+			padding: 0;
+		}
+
+		:is(.tb-deps__label, .tb-deps__list) {
+			padding-inline: 8px;
+		}
+
+		.tb-deps__label {
+			padding-top: 8px;
+		}
+
+		.tb-taghint {
+			margin-inline: 8px;
 		}
 	}
 
-	// Empty things: one muted line "+ add …"
+	.app-sidebar .tb-group--tags .property__item {
+		padding: 2px 0;
+
+		.v-select.select,
+		.v-select.select .vs__dropdown-toggle {
+			min-width: 0 !important;
+			margin-inline-start: 0 !important;
+		}
+	}
+
+	// Long texts to choose from: the whole width for the words
+	.app-sidebar .tb-group--more .multiselect-picker-option__icon {
+		display: none;
+	}
+
+	// Empty fields: muted
 	.app-sidebar .tb-empty {
 		color: var(--color-text-maxcontrast) !important;
 
 		.content__name::before {
-			content: '+ ';
+			content: none;
 		}
 	}
 
@@ -898,16 +1025,20 @@ $breakpoint-mobile: 1024px;
 		}
 	}
 
-	// Priority and progress: name and value above the control
-	.app-sidebar .tb-prio.property__item,
-	.app-sidebar .tb-progress.property__item {
+	// Priority: name and value above the strip
+	.app-sidebar .tb-prio.property__item {
 		display: block;
-		padding: 6px 8px 8px;
+		padding: 8px 0 10px;
+	}
 
-		// Not a row to click: a hover background would weaken the text
-		&:hover {
-			background-color: transparent !important;
-		}
+	.app-sidebar .tb-progress.property__item {
+		gap: 0 4px;
+		padding: 0 8px 0 0;
+	}
+
+	// Not a row to click
+	.app-sidebar :is(.tb-prio, .tb-progress).property__item:hover {
+		background-color: transparent !important;
 	}
 
 	.tb-field {
@@ -915,17 +1046,11 @@ $breakpoint-mobile: 1024px;
 			display: flex;
 			flex-wrap: wrap;
 			align-items: baseline;
-			gap: 0 8px;
-			margin-bottom: 4px;
-		}
-
-		&__name,
-		&__hint {
-			color: var(--color-text-maxcontrast);
-			font-size: 13px;
+			margin-bottom: 6px;
 		}
 
 		&__value {
+			padding-inline-start: 8px;
 			color: var(--color-main-text);
 			font-weight: 600;
 
@@ -934,123 +1059,113 @@ $breakpoint-mobile: 1024px;
 				font-weight: normal;
 			}
 		}
-
-		&__hint {
-			margin-inline-start: auto;
-			color: var(--color-main-text);
-		}
 	}
 
-	// Two rows of values (Important 1–4 | Normal 5, Someday 6–9), "none" below
+	// A segmented control: quiet numbers on one track, only the chosen one is filled
 	.tb-prio {
 		&__scale {
-			display: grid;
-			grid-template-columns: 4fr 1.2fr;
-			gap: 8px 10px;
-			align-items: end;
+			display: flex;
+			gap: 2px;
+			margin-inline: 4px;
+			padding: 3px;
+			border-radius: 10px;
+			background-color: var(--color-background-dark);
 		}
 
 		&__group {
-			display: grid;
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-			gap: 4px;
+			display: flex;
+			flex: 4 1 0;
+			gap: 2px;
+			min-width: 0;
 
 			&--medium {
-				grid-template-columns: minmax(0, 1fr);
+				flex-grow: 1;
 			}
-		}
-
-		&__caption {
-			grid-column: 1 / -1;
-			overflow: hidden;
-			color: var(--color-main-text);
-			font-size: 13px;
-			font-weight: 600;
-			line-height: 1.4;
-			text-overflow: ellipsis;
-			white-space: nowrap;
 		}
 
 		&__choice.tb-prio__choice {
 			display: flex;
+			flex: 1 1 0;
 			align-items: center;
 			justify-content: center;
-			width: 100%;
-			height: 44px;
-			min-height: 44px;
+			width: auto;
+			min-width: 0;
+			height: 32px;
+			min-height: 32px;
 			margin: 0;
 			padding: 0;
-			border: 1px solid transparent;
-			border-radius: var(--tb-radius-small);
+			border: none;
+			border-radius: 7px;
+			background-color: transparent;
+			color: var(--color-main-text);
 			font: inherit;
-			font-size: 15px;
-			font-weight: 600;
+			font-size: 14px;
+			font-weight: 500;
 			cursor: pointer;
+			transition: background-color 120ms ease;
 
 			&:hover {
-				filter: brightness(1.08);
-				border-color: var(--color-main-text);
+				background-color: var(--color-background-darker);
 			}
 
 			&:focus-visible {
-				outline: 2px dashed var(--color-main-text);
-				outline-offset: 2px;
+				outline: 2px solid var(--color-main-text);
+				outline-offset: 1px;
 			}
 
-			// Selected: ring with a gap around it, check mark, bold
 			&[aria-checked='true'] {
-				box-shadow: 0 0 0 2px var(--color-main-background), 0 0 0 5px var(--color-primary-element);
-				font-weight: 800;
-
-				.tb-prio__number::before {
-					content: '✓ ';
-				}
+				background-color: var(--color-main-background);
+				box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+				font-weight: 700;
 			}
 		}
 
-		// From strong to light within the group, the same in light and dark:
-		// every pair of fill and number has a contrast of at least 4.5:1
-		$fills: (
-			1: (#8e1b13, #fff),
-			2: (#c4362b, #fff),
-			3: (#f09189, #1c1c1c),
-			4: (#fbd9d6, #1c1c1c),
-			5: (#f5b83d, #1c1c1c),
-			6: (#173f7d, #fff),
-			7: (#2b68c4, #fff),
-			8: (#92b8ee, #1c1c1c),
-			9: (#dbe7fb, #1c1c1c),
-		);
-
-		@each $value, $pair in $fills {
-			&__value.tb-prio__value[data-value='#{$value}'] {
-				background-color: nth($pair, 1);
-				color: nth($pair, 2);
-			}
+		// Fill and number have a contrast of at least 4.5:1, the same in light and dark
+		&__group--high .tb-prio__choice[aria-checked='true'] {
+			background-color: #c4362b;
+			color: #fff;
 		}
 
-		// An own choice over the full width, not one of the values
-		&__none.tb-prio__none {
-			grid-column: 1 / -1;
-			border: 1px dashed var(--color-border-maxcontrast);
-			background-color: var(--color-main-background);
-			color: var(--color-main-text);
+		&__group--medium .tb-prio__choice[aria-checked='true'] {
+			background-color: #f5b83d;
+			color: #1c1c1c;
+		}
 
-			&[aria-checked='true'] {
-				border-style: solid;
+		&__group--low .tb-prio__choice[aria-checked='true'] {
+			background-color: #2b68c4;
+			color: #fff;
+		}
+	}
 
-				&::before {
-					content: '✓';
-					margin-inline-end: 6px;
-				}
-			}
+	// Touch: taller segments
+	@media (pointer: coarse) {
+		.tb-prio .tb-prio__choice.tb-prio__choice {
+			height: 44px;
+			min-height: 44px;
+		}
+
+		.tb-named,
+		.app-sidebar .tb-progress.property__item {
+			min-height: 44px;
+		}
+	}
+
+	.tb-progress__value {
+		flex: 0 0 48px;
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+
+		&--empty {
+			color: var(--color-text-maxcontrast);
 		}
 	}
 
 	.tb-progress__bar.tb-progress__bar {
 		appearance: none;
 		display: block;
-		width: 100%;
+		flex: 1 1 0;
+		width: auto;
+		min-width: 0;
 		height: 32px;
 		min-height: 32px;
 		margin: 0;
@@ -1061,21 +1176,21 @@ $breakpoint-mobile: 1024px;
 		touch-action: pan-y;
 
 		&::-webkit-slider-runnable-track {
-			height: 10px;
-			border-radius: 5px;
+			height: 6px;
+			border-radius: 3px;
 			background: linear-gradient(to right, var(--tb-status-progress) var(--tb-percent), var(--color-background-darker) var(--tb-percent));
 		}
 
 		&::-moz-range-track {
-			height: 10px;
-			border-radius: 5px;
+			height: 6px;
+			border-radius: 3px;
 			background: linear-gradient(to right, var(--tb-status-progress) var(--tb-percent), var(--color-background-darker) var(--tb-percent));
 		}
 
 		&::-webkit-slider-thumb {
 			appearance: none;
-			width: 22px;
-			height: 22px;
+			width: 18px;
+			height: 18px;
 			margin-top: -6px;
 			border: 3px solid var(--tb-status-progress);
 			border-radius: 50%;
@@ -1083,8 +1198,8 @@ $breakpoint-mobile: 1024px;
 		}
 
 		&::-moz-range-thumb {
-			width: 16px;
-			height: 16px;
+			width: 12px;
+			height: 12px;
 			border: 3px solid var(--tb-status-progress);
 			border-radius: 50%;
 			background: var(--color-main-background);
@@ -1124,10 +1239,8 @@ $breakpoint-mobile: 1024px;
 			bottom: 100%;
 			inset-inline-start: 10px;
 			padding-bottom: 3px;
-			font-size: 11px;
+			font-size: 13px;
 			font-weight: 600;
-			letter-spacing: .04em;
-			text-transform: uppercase;
 			color: var(--color-text-maxcontrast);
 		}
 
@@ -1197,10 +1310,8 @@ $breakpoint-mobile: 1024px;
 			gap: 8px;
 			margin: 2px 0 0;
 			padding: 0 8px;
-			font-size: 11px;
+			font-size: 13px;
 			font-weight: 600;
-			letter-spacing: .04em;
-			text-transform: uppercase;
 			color: var(--color-text-maxcontrast);
 		}
 
@@ -1222,10 +1333,8 @@ $breakpoint-mobile: 1024px;
 			align-items: center;
 			gap: 8px;
 			margin: 2px 0 6px;
-			font-size: 11px;
+			font-size: 13px;
 			font-weight: 600;
-			letter-spacing: .04em;
-			text-transform: uppercase;
 			color: var(--color-text-maxcontrast);
 		}
 

@@ -1,8 +1,8 @@
 ## 1.8.0 - 2026-12-23
 
 ### Changed
-- Sidebar: status, priority, progress and dates are on top and dependencies further down. Status, list and person have a name in front, empty tags and dependencies take one "+ …" line, all "+ …" lines look alike and long texts wrap instead of being cut off
-- Priority in the sidebar: all values 1 to 9, grouped into Important (1–4), Normal (5) and Someday (6–9), from strong to light within a group, plus "No priority". One tap saves
+- Sidebar: one clear design for all fields, with the name on the left and the value on the right, all on the same lines. Status, priority, progress and dates are on top and dependencies further down. Dates read "Today", "Tomorrow" or the date, "All day" is a switch, empty tags and dependencies take one "+ …" line, and long texts wrap instead of being cut off
+- Priority in the sidebar: a slim strip with all values 1 to 9 and "none", one tap saves. Only the chosen value has a colour: red for Important (1–4), yellow for Normal (5), blue for Someday (6–9)
 - Progress in the sidebar is a bar you set directly, in steps of 5; other values stay until you move it
 - Notes: a tap in the note puts the cursor where you tapped, and that line stays where it is. The editor uses the same font and line spacing as the note
 - Phones: the view switcher, the arrow for subtasks and the buttons at the top of the sidebar are bigger to tap, and the table and the timeline show more of the task names

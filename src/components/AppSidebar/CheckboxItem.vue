@@ -20,24 +20,25 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 -->
 
 <template>
+	<!-- Tasks Board: the switch of Nextcloud instead of an own checkbox -->
 	<div class="property__item" :class="{'property__item--disabled': readOnly}">
-		<input :id="id"
-			type="checkbox"
-			class="checkbox"
-			:name="id"
-			:aria-checked="checked"
-			:checked="checked"
+		<NcCheckboxRadioSwitch :id="id"
+			type="switch"
+			:model-value="checked"
 			:disabled="readOnly"
-			@click="$emit('setChecked', checked)">
-		<label :for="id">
-			<span>{{ propertyString }}</span>
-		</label>
+			@update:model-value="$emit('setChecked', checked)">
+			{{ propertyString }}
+		</NcCheckboxRadioSwitch>
 	</div>
 </template>
 
 <script>
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 
 export default {
+	components: {
+		NcCheckboxRadioSwitch,
+	},
 	props: {
 		id: {
 			type: String,
@@ -62,36 +63,8 @@ export default {
 
 <style lang="scss" scoped>
 .property__item {
-	border-bottom: 1px solid var(--color-border);
-	color: var(--color-text-lighter);
-	line-height: var(--default-clickable-area);
-	cursor: pointer;
+	display: flex;
+	align-items: center;
 	width: 100%;
-	padding: 0 6px;
-
-	&--disabled * {
-		cursor: default;
-	}
-
-	input[type='checkbox'].checkbox + label {
-		display: flex;
-		width: 100%;
-
-		&::before {
-			margin: calc((var(--default-clickable-area) - 18px)/2);
-			border-width: 2px;
-			border-radius: var(--border-radius);
-			min-width: 18px;
-			min-height: 18px;
-			box-sizing: border-box;
-		}
-		> span {
-			margin-left: 4px;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			cursor: pointer;
-		}
-	}
 }
 </style>

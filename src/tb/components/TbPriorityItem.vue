@@ -4,27 +4,26 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
 <!--
-Priority in the sidebar: all values 1 to 9 (grouped) and "none", one tap saves.
+Priority in the sidebar: one slim strip with 1 to 9 and "none", one tap saves.
+Only the chosen value has a colour.
 -->
 <template>
 	<div class="property__item tb-prio" :class="{ 'property__item--readonly': readOnly }">
 		<div class="tb-field__head">
 			<span class="tb-field__name">{{ tbt('Priority') }}</span>
-			<span class="tb-field__value" :class="{ 'tb-field__value--empty': !current }">{{ valueText }}</span>
-			<span v-if="!readOnly" class="tb-field__hint">{{ tbt('1 = most important') }}</span>
+			<span class="tb-field__value" :class="current ? 'tb-field__value--' + group : 'tb-field__value--empty'">{{ valueText }}</span>
 		</div>
 		<div v-if="!readOnly"
 			class="tb-prio__scale"
 			role="radiogroup"
 			:aria-label="tbt('Priority') + ' (' + tbt('1 = most important') + ')'"
 			@keydown="onKeydown">
-			<div v-for="group in scale"
-				:key="group.group"
+			<div v-for="part in scale"
+				:key="part.group"
 				role="presentation"
 				class="tb-prio__group"
-				:class="'tb-prio__group--' + group.group">
-				<span class="tb-prio__caption" aria-hidden="true">{{ group.name }}</span>
-				<button v-for="item in group.values"
+				:class="'tb-prio__group--' + part.group">
+				<button v-for="item in part.values"
 					:key="item.value"
 					type="button"
 					role="radio"
@@ -44,9 +43,10 @@ Priority in the sidebar: all values 1 to 9 (grouped) and "none", one tap saves.
 				data-value="0"
 				:aria-checked="current === 0 ? 'true' : 'false'"
 				:aria-label="tbt('No priority')"
+				:title="tbt('No priority')"
 				:tabindex="tabValue === 0 ? 0 : -1"
 				@click="choose(0)">
-				{{ tbt('No priority') }}
+				<span class="tb-prio__number" aria-hidden="true">–</span>
 			</button>
 		</div>
 	</div>
@@ -54,7 +54,7 @@ Priority in the sidebar: all values 1 to 9 (grouped) and "none", one tap saves.
 
 <script>
 import { tbt } from '../l10n.js'
-import { priorityScale, priorityValueLabel } from '../priority.js'
+import { priorityGroup, priorityName, priorityScale } from '../priority.js'
 
 export default {
 	name: 'TbPriorityItem',
@@ -79,7 +79,10 @@ export default {
 			return this.current
 		},
 		valueText() {
-			return this.current ? priorityValueLabel(this.current) : tbt('No priority')
+			return this.current ? this.current + ' · ' + priorityName(this.group) : tbt('No priority')
+		},
+		group() {
+			return priorityGroup(this.task)
 		},
 	},
 	methods: {
