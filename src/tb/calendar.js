@@ -19,3 +19,22 @@ export function taskUrlFromCalendar({ calendarId, taskId } = {}) {
 	}
 	return '/apps/tasks_board/calendars/' + encodeURIComponent(calendarId) + '/tasks/' + encodeURIComponent(taskId)
 }
+
+/**
+ * Newer Calendar apps show a task as a link to the Tasks app. Gives the
+ * address of the same task in Tasks Board.
+ *
+ * @param {string} href The address of the link
+ * @return {string|null} The path below the web root, or null for other links
+ */
+export function taskUrlFromLink(href) {
+	const match = /\/apps\/tasks\/calendars\/([^/?#]+)\/tasks\/([^/?#]+)$/.exec(href ?? '')
+	if (!match) {
+		return null
+	}
+	try {
+		return taskUrlFromCalendar({ calendarId: decodeURIComponent(match[1]), taskId: decodeURIComponent(match[2]) })
+	} catch {
+		return null
+	}
+}

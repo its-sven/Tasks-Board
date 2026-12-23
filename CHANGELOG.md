@@ -20,6 +20,8 @@
 - Table: typing a due date no longer saves after the first digit. It is saved with Enter, when you leave the field or pick a day in the calendar; Esc discards it
 - Times in another time zone (from other apps) are shown in your own time, not as if they were local, and stay in their zone when changed
 - Tasks with a time zone (from other apps): changing or moving their dates no longer writes an invalid time that shifts the task. This also applies when completing a repeating task
+- Calendar app: a click on a task no longer opens the Tasks app in a second tab as well
+- Notes: plain points in a list with checkboxes show their bullet again
 - "1 task changed" and "1 other entry ignored" use the singular, and the names of the smart collections in the settings are no longer cut off
 
 ## 1.7.1 - 2026-12-09
