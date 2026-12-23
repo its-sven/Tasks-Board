@@ -899,6 +899,64 @@ $breakpoint-mobile: 1024px;
 		}
 	}
 
+	// Status, list and person: a mark of 20px, then the text in the same place, size and colour
+	.app-sidebar .tb-named .vs__selected {
+		.calendar-picker-option__color-indicator {
+			flex: 0 0 16px;
+			margin-inline: 2px !important;
+		}
+
+		.calendar-picker-option__label,
+		.option__lineone {
+			color: var(--color-main-text);
+			font-size: var(--default-font-size);
+			line-height: 1.5;
+		}
+
+		.avatardiv,
+		.avatardiv img {
+			--avatar-size: 20px !important;
+			flex: 0 0 20px;
+			width: 20px !important;
+			height: 20px !important;
+			line-height: 20px !important;
+		}
+
+		.avatardiv {
+			margin-inline: 0 8px !important;
+		}
+
+		.avatardiv .avatardiv__initials-wrapper,
+		.avatardiv .avatardiv__initials {
+			line-height: 20px !important;
+			font-size: 10px !important;
+		}
+	}
+
+	// Room for the button that removes the person
+	.app-sidebar .tb-named .tb-assignee .vs__selected.vs__selected {
+		padding-inline-end: 60px !important;
+	}
+
+	// Fields with a search box (list, person, tags) look like the others: a frame only while in use
+	.app-sidebar :is(.tb-named, .tb-group--tags .property__item) {
+		.input-field__input,
+		.vs__dropdown-toggle {
+			background-color: transparent !important;
+			box-shadow: none !important;
+		}
+
+		.vs__dropdown-toggle {
+			border: none !important;
+			border-radius: var(--tb-radius-small) !important;
+		}
+
+		.v-select.select:is(.vs--open, :focus-within) .vs__dropdown-toggle {
+			background-color: var(--color-main-background) !important;
+			box-shadow: inset 0 0 0 2px var(--color-primary-element) !important;
+		}
+	}
+
 	// Tags, reminders and dependencies: icons and texts on the same lines as the names above
 	.app-sidebar .tb-group {
 		.tb-add.tb-add {

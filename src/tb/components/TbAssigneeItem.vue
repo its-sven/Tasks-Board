@@ -15,7 +15,7 @@ Sidebar row "Assigned to": one person with access to the list.
 		<div v-if="readOnly" class="tb-assignee__readonly">
 			<TbAvatar v-if="assignee"
 				:person="assignee"
-				:size="24"
+				:size="20"
 				show-name />
 			<span v-else class="tb-assignee__empty">{{ tbt('Not assigned') }}</span>
 		</div>
@@ -151,7 +151,7 @@ export default {
 		display: flex;
 		align-items: center;
 		min-width: 0;
-		padding-left: 4px;
+		padding-inline-start: 8px;
 		color: var(--color-main-text);
 	}
 
