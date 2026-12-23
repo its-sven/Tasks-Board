@@ -54,13 +54,25 @@ export async function openTask(vm, task, collectionId = null) {
  */
 export async function openComments(vm, task) {
 	await openTask(vm, task)
-	// The sidebar may still be loading: look for the comments for up to two seconds
+	const comments = await sidebarSection('tb-sidebar-comments')
+	comments?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+}
+
+/**
+ * Waits up to two seconds for a section of the sidebar. The sidebar may still
+ * be loading, and its fields move above the section a moment later: scrolling
+ * before that would stop short of the section.
+ *
+ * @param {string} id The id of the section
+ * @return {Promise<HTMLElement|null>}
+ */
+export async function sidebarSection(id) {
 	for (let i = 0; i < 20; i++) {
-		const comments = document.getElementById('tb-sidebar-comments')
-		if (comments) {
-			comments.scrollIntoView({ block: 'start', behavior: 'smooth' })
-			return
+		const fields = document.querySelector('.tb-sidebar-fields')
+		if (document.getElementById(id) && (!fields || fields.childElementCount)) {
+			break
 		}
 		await new Promise(resolve => setTimeout(resolve, 100))
 	}
+	return document.getElementById(id)
 }

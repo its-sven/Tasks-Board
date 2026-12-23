@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it, vi } from 'vitest'
-import { openTask, taskRoute } from '../../../../src/tb/route.js'
+import { openTask, sidebarSection, taskRoute } from '../../../../src/tb/route.js'
 
 const task = { uri: 'a.ics', uid: 'a', key: 'work/a', calendar: { id: 'work' } }
 
@@ -30,5 +30,19 @@ describe('route - open a task', () => {
 		const loaded = { ...task, uri: 'b.ics', calendar: { id: 'work', loadedCompleted: true } }
 		await openTask(vm, loaded)
 		expect(dispatch).toHaveBeenCalledTimes(1)
+	})
+})
+
+describe('route - jump to a section of the sidebar', () => {
+	it('waits until the fields above the section are there', async () => {
+		document.body.innerHTML = '<div class="tb-sidebar-fields"></div><section id="tb-sidebar-comments"></section>'
+		let found = null
+		const waiting = sidebarSection('tb-sidebar-comments').then(section => { found = section })
+		await new Promise(resolve => setTimeout(resolve, 150))
+		expect(found).toBeNull()
+		document.querySelector('.tb-sidebar-fields').innerHTML = '<div></div>'
+		await waiting
+		expect(found.id).toBe('tb-sidebar-comments')
+		document.body.innerHTML = ''
 	})
 })

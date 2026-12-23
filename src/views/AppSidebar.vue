@@ -319,6 +319,7 @@ import TextItem from '../components/AppSidebar/TextItem.vue'
 import TbSidebarNotes from '../tb/components/TbSidebarNotes.vue'
 import TagMultipleOutline from 'vue-material-design-icons/TagMultipleOutline.vue'
 import { openSelect } from '../tb/openSelect.js'
+import { sidebarSection } from '../tb/route.js'
 import TbPriorityItem from '../tb/components/TbPriorityItem.vue'
 import TbProgressItem from '../tb/components/TbProgressItem.vue'
 import TbAssigneeItem from '../tb/components/TbAssigneeItem.vue'
@@ -817,7 +818,7 @@ export default {
 			// Tasks Board: the notes are part of the details tab
 			if (tab === 'app-sidebar-tab-notes') {
 				this.activeTab = 'app-sidebar-tab-details'
-				this.$nextTick(() => document.getElementById('tb-sidebar-notes')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+				sidebarSection('tb-sidebar-notes').then(notes => notes?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
 				return
 			}
 			this.activeTab = tab
