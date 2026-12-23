@@ -65,6 +65,13 @@ class NotifierTest extends TestCase {
 		$this->assertFalse(isset($prepared->getRichSubjectParameters()['task']['link']));
 	}
 
+	public function testTheTextIsInTheLanguageOfTheUser(): void {
+		$notifier = $this->notifier(false);
+		$this->assertSame("Échéance aujourd’hui\u{00A0}: Order parts", $notifier->prepare($this->dueReminder(), 'fr')->getParsedSubject());
+		$this->assertSame('Heute fällig: Order parts', $notifier->prepare($this->dueReminder(), 'de_DE')->getParsedSubject());
+		$this->assertSame('Due today: Order parts', $notifier->prepare($this->dueReminder(), 'nl')->getParsedSubject());
+	}
+
 	public function testWhereTheLinkBreaksThePushTheTaskNameCarriesIt(): void {
 		$prepared = $this->notifier(true)->prepare($this->dueReminder(), 'en');
 		$this->assertSame('', $prepared->getLink());

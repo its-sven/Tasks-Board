@@ -18,7 +18,7 @@ use OCP\ServerVersion;
  * Texts and links of the Tasks Board notifications (assigned, completed, comment, follow-up, due today)
  */
 class Notifier implements INotifier {
-	/** Texts in German and English (English is used for all other languages) */
+	/** Texts in German, French and English (English is used for all other languages) */
 	private const TEXTS = [
 		'de' => [
 			'name' => 'Tasks Board',
@@ -28,6 +28,15 @@ class Notifier implements INotifier {
 			'due' => 'Heute fällig: {task}',
 			'comment' => '{actor} hat eine Aufgabe kommentiert: {task}',
 			'list' => 'Liste: {list}',
+		],
+		'fr' => [
+			'name' => 'Tasks Board',
+			'assigned' => '{actor} vous a attribué une tâche : {task}',
+			'completed' => '{actor} a terminé une tâche que vous aviez attribuée : {task}',
+			'followup' => 'À relancer : {task}',
+			'due' => 'Échéance aujourd’hui : {task}',
+			'comment' => '{actor} a commenté une tâche : {task}',
+			'list' => 'Liste : {list}',
 		],
 		'en' => [
 			'name' => 'Tasks Board',
@@ -81,7 +90,7 @@ class Notifier implements INotifier {
 		if (!in_array($subject, ['assigned', 'completed', 'comment', 'followup', 'due'], true)) {
 			throw new UnknownNotificationException();
 		}
-		$texts = self::TEXTS[str_starts_with($languageCode, 'de') ? 'de' : 'en'];
+		$texts = self::TEXTS[substr($languageCode, 0, 2)] ?? self::TEXTS['en'];
 		$params = $notification->getSubjectParameters();
 
 		$actorId = (string)($params['actor'] ?? '');

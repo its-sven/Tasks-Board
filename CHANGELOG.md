@@ -1,3 +1,8 @@
+## Unreleased
+
+### Added
+- French translation of the texts added by Tasks Board: app, collections and notifications
+
 ## 1.8.0 - 2026-12-23
 
 ### Changed
