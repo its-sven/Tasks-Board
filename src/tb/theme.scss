@@ -730,11 +730,11 @@ $breakpoint-mobile: 1024px;
 	.tb-more-fields {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: 8px;
 		width: 100%;
-		min-height: 32px;
+		min-height: 40px;
 		margin: 2px 0 0;
-		padding: 0 10px;
+		padding: 0 8px;
 		border: none;
 		border-radius: var(--tb-radius-small);
 		background: transparent;
@@ -761,11 +761,22 @@ $breakpoint-mobile: 1024px;
 
 	.tb-named__name,
 	.tb-prio .tb-field__name {
-		flex: 0 0 104px;
+		display: flex;
+		flex: 0 0 128px;
+		align-items: center;
+		gap: 8px;
 		box-sizing: border-box;
 		padding-inline: 8px 4px;
 		color: var(--color-text-maxcontrast);
 		font-size: 13px;
+
+		> .material-design-icon {
+			flex: 0 0 18px;
+		}
+	}
+
+	label.tb-named__name {
+		cursor: pointer;
 	}
 
 	.tb-named {
@@ -775,7 +786,7 @@ $breakpoint-mobile: 1024px;
 			min-width: 0;
 		}
 
-		// The name says it already, so no icon in front of the value
+		// The icon is in front of the name
 		.property__item .content__icon,
 		.tb-assignee__icon {
 			display: none !important;
@@ -792,6 +803,51 @@ $breakpoint-mobile: 1024px;
 			min-width: 0 !important;
 			width: 100%;
 			margin: 0 !important;
+		}
+
+		// Nextcloud sets the chosen entry 6px and the arrow 1px too low for a field without a border
+		.vs__dropdown-toggle,
+		.vs__selected-options,
+		.vs__search,
+		.input-field,
+		.input-field__main-wrapper {
+			min-height: 36px !important;
+		}
+
+		.input-field,
+		.input-field__main-wrapper,
+		.input-field__input {
+			height: 36px !important;
+			margin: 0 !important;
+		}
+
+		.input-field__main-wrapper {
+			padding: 0 !important;
+		}
+
+		.vs__dropdown-toggle {
+			padding-block: 0 !important;
+		}
+
+		.vs__selected.vs__selected {
+			top: 0 !important;
+			min-height: 36px;
+			margin-block: 0 !important;
+			padding-inline: 8px 36px !important;
+		}
+
+		.vs__actions {
+			margin-top: 0 !important;
+		}
+
+		.vs__search,
+		.input-field__input {
+			padding-inline-start: 8px !important;
+		}
+
+		.content__name a {
+			margin: 0 !important;
+			padding: 0 !important;
 		}
 
 		// Every value starts on the same line, with or without an icon
@@ -843,34 +899,59 @@ $breakpoint-mobile: 1024px;
 		}
 	}
 
-	// Tags, reminders and dependencies: the heading of the box says what it is, so no icons,
-	// everything starts below the names
+	// Tags, reminders and dependencies: icons and texts on the same lines as the names above
 	.app-sidebar .tb-group {
-		.tb-add > .material-design-icon,
-		.component > .component__icon,
-		.multiselect__icon {
-			display: none;
+		.tb-add.tb-add {
+			gap: 8px;
+			min-height: 40px;
+			padding-inline: 8px;
+
+			> .material-design-icon {
+				flex: 0 0 18px;
+				width: 18px;
+			}
 		}
 
-		.tb-add.tb-add {
+		.component > .component__icon,
+		.multiselect__icon {
+			align-items: center;
+			box-sizing: border-box;
+			flex: 0 0 34px;
+			width: 34px;
+			min-width: 34px;
+			height: 40px;
 			padding-inline: 8px;
+			color: var(--color-text-maxcontrast);
+		}
+
+		:is(.tb-add, .component__icon, .multiselect__icon) svg {
+			width: 18px;
+			height: 18px;
 		}
 
 		> .component {
+			gap: 0;
 			padding: 0;
 			border-bottom: none;
 		}
 
 		.component .component__items {
+			gap: 0;
+			padding: 0;
+		}
+
+		.component .new {
 			padding: 0;
 		}
 
 		.component .new .button-vue {
-			padding-inline: 8px !important;
+			--button-size: 40px;
+			padding-inline: 0 8px !important;
 		}
 
 		.alarm-item {
-			padding-inline-start: 8px;
+			align-items: center;
+			min-height: 40px;
 		}
 
 		.tb-deps__part {
@@ -886,17 +967,38 @@ $breakpoint-mobile: 1024px;
 		}
 
 		.tb-taghint {
-			margin-inline: 8px;
+			margin-inline: 34px 8px;
 		}
 	}
 
 	.app-sidebar .tb-group--tags .property__item {
-		padding: 2px 0;
+		align-items: center;
+		min-height: 40px;
+		padding: 0;
 
 		.v-select.select,
 		.v-select.select .vs__dropdown-toggle {
 			min-width: 0 !important;
 			margin-inline-start: 0 !important;
+		}
+
+		.v-select.select .vs__dropdown-toggle {
+			min-height: 36px;
+			padding-block: 0 !important;
+			padding-inline-start: 0 !important;
+			border: none !important;
+		}
+
+		.vs__selected-options {
+			align-items: center;
+		}
+
+		.vs__selected {
+			margin-inline: 0 4px !important;
+		}
+
+		.vs__actions {
+			margin-top: 0 !important;
 		}
 	}
 
@@ -1028,7 +1130,7 @@ $breakpoint-mobile: 1024px;
 	// Priority: name and value above the strip
 	.app-sidebar .tb-prio.property__item {
 		display: block;
-		padding: 8px 0 10px;
+		padding: 0 0 10px;
 	}
 
 	.app-sidebar .tb-progress.property__item {
@@ -1044,9 +1146,8 @@ $breakpoint-mobile: 1024px;
 	.tb-field {
 		&__head {
 			display: flex;
-			flex-wrap: wrap;
-			align-items: baseline;
-			margin-bottom: 6px;
+			align-items: center;
+			min-height: 40px;
 		}
 
 		&__value {
@@ -1145,7 +1246,21 @@ $breakpoint-mobile: 1024px;
 		}
 
 		.tb-named,
-		.app-sidebar .tb-progress.property__item {
+		.app-sidebar .tb-progress.property__item,
+		.app-sidebar .tb-prio .tb-field__head,
+		.app-sidebar .tb-group .tb-add.tb-add,
+		.app-sidebar .tb-group .tb-more-fields,
+		.app-sidebar .tb-group .alarm-item,
+		.app-sidebar .tb-group--tags .property__item {
+			min-height: 44px;
+		}
+
+		.app-sidebar .tb-group .component > .component__icon {
+			height: 44px;
+		}
+
+		.app-sidebar .tb-group .component .new .button-vue {
+			--button-size: 44px;
 			min-height: 44px;
 		}
 	}
@@ -1333,6 +1448,7 @@ $breakpoint-mobile: 1024px;
 			align-items: center;
 			gap: 8px;
 			margin: 2px 0 6px;
+			padding: 0 4px;
 			font-size: 13px;
 			font-weight: 600;
 			color: var(--color-text-maxcontrast);

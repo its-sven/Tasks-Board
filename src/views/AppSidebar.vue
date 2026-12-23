@@ -46,11 +46,17 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				<div v-if="!readOnly || task.status || task.priority || task.complete || task.completed" class="tb-group tb-group--status" :data-title="tbt('Status')">
 					<!-- Tasks Board: the five states of the board instead of the iCalendar status -->
 					<div class="tb-named">
-						<span class="tb-named__name">{{ tbt('Status') }}</span>
+						<span class="tb-named__name">
+							<ListStatus :size="18" />
+							{{ tbt('Status') }}
+						</span>
 						<TbStatusItem :task="task" :disabled="readOnly" />
 					</div>
 					<div v-show="task.completed" class="tb-named">
-						<span class="tb-named__name">{{ tbt('Completed') }}</span>
+						<span class="tb-named__name">
+							<CalendarCheck :size="18" />
+							{{ tbt('Completed') }}
+						</span>
 						<DateTimePickerItem :date="task.completedDateMoment"
 							:value="newCompletedDate"
 							:property-string="tbDateText(task.completedDateMoment, false)"
@@ -69,7 +75,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				</div>
 				<div v-if="!readOnly || task.start || task.due" class="tb-group tb-group--dates" :data-title="tbt('Dates')">
 					<div v-show="!readOnly || task.start" class="tb-named">
-						<span class="tb-named__name">{{ tbt('Start') }}</span>
+						<span class="tb-named__name">
+							<CalendarStart :size="18" />
+							{{ tbt('Start') }}
+						</span>
 						<DateTimePickerItem :date="task.startMoment"
 							:class="{ 'tb-empty': !task.startMoment.isValid() }"
 							:value="newStartDate"
@@ -85,7 +94,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						</DateTimePickerItem>
 					</div>
 					<div v-show="!readOnly || task.due" class="tb-named">
-						<span class="tb-named__name">{{ tbt('Due') }}</span>
+						<span class="tb-named__name">
+							<CalendarEnd :size="18" />
+							{{ tbt('Due') }}
+						</span>
 						<DateTimePickerItem :date="task.dueMoment"
 							:class="{ 'tb-empty': !task.dueMoment.isValid() }"
 							:value="newDueDate"
@@ -101,7 +113,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						</DateTimePickerItem>
 					</div>
 					<div v-show="showAllDayToggle" class="tb-named">
-						<span class="tb-named__name" />
+						<label class="tb-named__name" for="allDayToggle">
+							<WeatherSunny :size="18" />
+							{{ t('tasks', 'All day') }}
+						</label>
 						<CheckboxItem id="allDayToggle"
 							:checked="allDay"
 							:read-only="readOnly"
@@ -109,7 +124,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 							@set-checked="toggleAllDay(task)" />
 					</div>
 					<div v-show="(task.start || task.due) && (!readOnly || task.isRecurring)" class="tb-named">
-						<span class="tb-named__name">{{ tbt('Repeat') }}</span>
+						<span class="tb-named__name">
+							<Repeat :size="18" />
+							{{ tbt('Repeat') }}
+						</span>
 						<RecurrenceItem :task="task"
 							:read-only="readOnly">
 							<template #icon>
@@ -120,7 +138,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				</div>
 				<div class="tb-group tb-group--assignment" :data-title="tbt('Assignment')">
 					<div class="tb-named">
-						<span class="tb-named__name">{{ tbt('List') }}</span>
+						<span class="tb-named__name">
+							<FormatListBulleted :size="18" />
+							{{ tbt('List') }}
+						</span>
 						<CalendarPickerItem :disabled="readOnly"
 							:calendar="task.calendar"
 							:calendars="targetCalendars"
@@ -128,7 +149,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					</div>
 					<!-- Tasks Board: assigned person -->
 					<div v-show="!readOnly || task._tbAssignee" class="tb-named">
-						<span class="tb-named__name">{{ tbt('Person') }}</span>
+						<span class="tb-named__name">
+							<AccountOutline :size="18" />
+							{{ tbt('Person') }}
+						</span>
 						<TbAssigneeItem :task="task"
 							:read-only="readOnly" />
 					</div>
@@ -264,7 +288,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				<TbDependencies :task="task" :read-only="readOnly" />
 				<div v-if="(!readOnly && hiddenFieldCount) || task.class !== 'PUBLIC' || task.location || task.customUrl" class="tb-group tb-group--more" :data-title="tbt('More fields')">
 					<div v-show="task.class !== 'PUBLIC' || (!readOnly && tbMoreFields)" class="tb-named">
-						<span class="tb-named__name">{{ tbt('Visibility') }}</span>
+						<span class="tb-named__name">
+							<EyeOutline :size="18" />
+							{{ tbt('Visibility') }}
+						</span>
 						<MultiselectItem :value="classSelect.find( _ => _.type === task.class )"
 							:options="classSelect"
 							:disabled="readOnly || task.calendar.isSharedWithMe"
@@ -274,7 +301,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 							@change-value="changeClass" />
 					</div>
 					<div v-show="task.location || (!readOnly && tbMoreFields)" class="tb-named">
-						<span class="tb-named__name">{{ tbt('Location') }}</span>
+						<span class="tb-named__name">
+							<MapMarker :size="18" />
+							{{ tbt('Location') }}
+						</span>
 						<TextItem :value="task.location"
 							:property-string="task.location || t('tasks', 'Set a location')"
 							:class="{ 'tb-empty': !task.location }"
@@ -287,7 +317,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						</TextItem>
 					</div>
 					<div v-show="task.customUrl || (!readOnly && tbMoreFields)" class="tb-named">
-						<span class="tb-named__name">{{ tbt('Link') }}</span>
+						<span class="tb-named__name">
+							<Web :size="18" />
+							{{ tbt('Link') }}
+						</span>
 						<TextItem :value="task.customUrl"
 							:property-string="task.customUrl || t('tasks', 'Set a URL')"
 							:class="{ 'tb-empty': !task.customUrl }"
@@ -332,6 +365,11 @@ import TagsItem from '../components/AppSidebar/TagsItem.vue'
 import TextItem from '../components/AppSidebar/TextItem.vue'
 import TbSidebarNotes from '../tb/components/TbSidebarNotes.vue'
 import TagMultipleOutline from 'vue-material-design-icons/TagMultipleOutline.vue'
+import AccountOutline from 'vue-material-design-icons/AccountOutline.vue'
+import EyeOutline from 'vue-material-design-icons/EyeOutline.vue'
+import FormatListBulleted from 'vue-material-design-icons/FormatListBulleted.vue'
+import ListStatus from 'vue-material-design-icons/ListStatus.vue'
+import WeatherSunny from 'vue-material-design-icons/WeatherSunny.vue'
 import { openSelect } from '../tb/openSelect.js'
 import { sidebarSection } from '../tb/route.js'
 import TbPriorityItem from '../tb/components/TbPriorityItem.vue'
@@ -422,6 +460,11 @@ export default {
 		TbAssigneeItem,
 		TbPriorityItem,
 		TagMultipleOutline,
+		AccountOutline,
+		EyeOutline,
+		FormatListBulleted,
+		ListStatus,
+		WeatherSunny,
 		TbProgressItem,
 		TbSidebarResizer,
 		TbDependencies,

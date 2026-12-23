@@ -26,9 +26,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			type="switch"
 			:model-value="checked"
 			:disabled="readOnly"
-			@update:model-value="$emit('setChecked', checked)">
-			{{ propertyString }}
-		</NcCheckboxRadioSwitch>
+			:aria-label="propertyString"
+			@update:model-value="$emit('setChecked', checked)" />
 	</div>
 </template>
 

@@ -529,6 +529,12 @@ export default {
 		&.contains-task-list {
 			list-style-type: none;
 			margin-left: 4px;
+
+			// Plain points next to checkboxes keep their bullet
+			> li:not(.task-list-item) {
+				margin-left: 18px;
+				list-style-type: disc;
+			}
 		}
 	}
 

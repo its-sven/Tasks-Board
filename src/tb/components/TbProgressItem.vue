@@ -10,7 +10,10 @@ Saved when released; with the keyboard shortly after the last key or on leaving.
 -->
 <template>
 	<div class="property__item tb-progress" :class="{ 'property__item--readonly': readOnly }">
-		<span class="tb-named__name">{{ tbt('Progress') }}</span>
+		<span class="tb-named__name">
+			<ProgressCheck :size="18" />
+			{{ tbt('Progress') }}
+		</span>
 		<input type="range"
 			class="tb-progress__bar"
 			min="0"
@@ -33,11 +36,16 @@ Saved when released; with the keyboard shortly after the last key or on leaving.
 </template>
 
 <script>
+import ProgressCheck from 'vue-material-design-icons/ProgressCheck.vue'
 import { tbt } from '../l10n.js'
 import { clampPercent, snapPercent, stepPercent } from '../percent.js'
 
 export default {
 	name: 'TbProgressItem',
+
+	components: {
+		ProgressCheck,
+	},
 	props: {
 		task: {
 			type: Object,

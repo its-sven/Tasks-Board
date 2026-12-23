@@ -10,7 +10,10 @@ Only the chosen value has a colour.
 <template>
 	<div class="property__item tb-prio" :class="{ 'property__item--readonly': readOnly }">
 		<div class="tb-field__head">
-			<span class="tb-field__name">{{ tbt('Priority') }}</span>
+			<span class="tb-field__name">
+				<FlagOutline :size="18" />
+				{{ tbt('Priority') }}
+			</span>
 			<span class="tb-field__value" :class="current ? 'tb-field__value--' + group : 'tb-field__value--empty'">{{ valueText }}</span>
 		</div>
 		<div v-if="!readOnly"
@@ -53,11 +56,16 @@ Only the chosen value has a colour.
 </template>
 
 <script>
+import FlagOutline from 'vue-material-design-icons/FlagOutline.vue'
 import { tbt } from '../l10n.js'
 import { priorityGroup, priorityName, priorityScale } from '../priority.js'
 
 export default {
 	name: 'TbPriorityItem',
+
+	components: {
+		FlagOutline,
+	},
 	props: {
 		task: {
 			type: Object,
