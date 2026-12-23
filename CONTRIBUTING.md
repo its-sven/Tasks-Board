@@ -2,6 +2,15 @@
 
 Thanks for helping! Bug reports and ideas go into the [issues](https://github.com/its-sven/Tasks-Board/issues), code changes come as pull requests against the branch `tasks-board`.
 
+## How we work
+
+* **`tasks-board` is the current state of development.** It holds everything that is finished, also what is not released yet. Users only get the tagged versions (`v1.8.0` and so on) from the App Store.
+* **Every change gets its own short branch and a pull request**, also the changes of the maintainer. Work in progress is welcome as a draft pull request, so that others can see it and comment early.
+* **For a new feature, please open an issue first** (or comment on an existing one) and say that you would like to build it. That way we agree on the behaviour before you spend time on it, and nobody builds the same thing twice.
+* A pull request is merged when the checks are green and Sven has approved it. For your first pull request the checks only start after he has released them, so it may take a moment.
+
+Not sure where to start? Look for the labels [good first issue](https://github.com/its-sven/Tasks-Board/labels/good%20first%20issue) and [help wanted](https://github.com/its-sven/Tasks-Board/labels/help%20wanted).
+
 If a problem also occurs in [Nextcloud Tasks](https://github.com/nextcloud/tasks), it most likely comes from there: please report it in its issue tracker, the fix will reach Tasks Board with the next update.
 
 ## Development setup
@@ -55,6 +64,23 @@ New files start with an SPDX header:
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 ```
+
+## Adding a feature
+
+1. Fork the repository and start a branch from the current `tasks-board`: `git switch -c several-assignees origin/tasks-board`
+2. Put the logic into a plain module in `src/tb/` (for example `src/tb/assignee.js`) and test it in `tests/javascript/unit/tb/`. Components only show it.
+3. Check every place that shows the same data. Most fields appear in the sidebar, the list, the board, the table, the timeline, the dashboard and the filters.
+4. Try it with a list that is shared with a second user, once with write access and once read-only.
+5. Open the pull request against `tasks-board`.
+
+### Rules for the data of a task
+
+Tasks are CalDAV entries (VTODO) that other apps read and write too, for example Thunderbird or a phone. So please:
+
+* use the standard property if there is one ([RFC 5545](https://www.rfc-editor.org/rfc/rfc5545)), and an own `X-` parameter or property only for what is missing;
+* leave everything untouched that Tasks Board does not know;
+* keep tasks readable that were saved by older versions of Tasks Board;
+* save through the store action `updateTask`, it handles errors and conflicts.
 
 ## Translations
 
