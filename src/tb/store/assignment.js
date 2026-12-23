@@ -159,7 +159,8 @@ const actions = {
 		const me = currentUid()
 		context.commit('tbSetAssignee', { task, person, assignedBy: me })
 		await context.dispatch('updateTask', task)
-		if (!notify) {
+		// Nobody is told about a change that was not saved
+		if (!notify || task.syncStatus?.status === 'error') {
 			return
 		}
 		// Also when the assignment was removed: the server removes outdated notifications
@@ -192,7 +193,8 @@ export function tbAssignmentPlugin(store) {
 				return
 			}
 			const task = action.payload
-			if (!task || !task._tbCompletionPending) {
+			// A change that was not saved is announced when it is sent again
+			if (!task || !task._tbCompletionPending || task.syncStatus?.status === 'error') {
 				return
 			}
 			task._tbCompletionPending = false

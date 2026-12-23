@@ -24,12 +24,13 @@
 
 import Task from '../models/task.js'
 import { tbt } from './l10n.js'
+import { replaceTask } from './replace.js'
+import { isUnsaved, saved } from './unsaved.js'
 
 import Axios from '@nextcloud/axios'
 import { showInfo } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
 import { listen } from '@nextcloud/notify_push'
-import { toRaw } from 'vue'
 
 const DAV = 'DAV:'
 const NC = 'http://nextcloud.com/ns'
@@ -154,7 +155,7 @@ export function planChanges(tasks, report, { full = false, pending = [] } = {}) 
  * @return {boolean}
  */
 function isBusy(task) {
-	if (task.updateRunning || task.updateScheduled || task.deleteCountdown !== null) {
+	if (task.updateRunning || task.updateScheduled || task.deleteCountdown !== null || isUnsaved(task)) {
 		return true
 	}
 	const active = document.activeElement
@@ -654,22 +655,7 @@ export class LiveSync {
 			if (etags?.has(existing.key) && etags.get(existing.key) !== existing.dav?.etag) {
 				return true
 			}
-			// The task object is replaced instead of changed in place: the store keeps
-			// tasks as reactive proxies, and ICAL.js compares time zones by identity.
-			const old = toRaw(existing)
-			fresh.dav = item
-			fresh.subTasks = old.subTasks
-			fresh.loadedCompleted = old.loadedCompleted
-			if (old.related && old.related !== fresh.related) {
-				// Moved to another main task
-				const oldParent = this.findTask(calendar, old.related)
-				if (oldParent) {
-					delete oldParent.subTasks[old.uid]
-				}
-			}
-			store.commit('appendTasksToCalendar', { calendar, tasks: [fresh] })
-			store.commit('appendTasks', [fresh])
-			store.commit('addTaskToParent', { task: fresh, parent: this.findTask(calendar, fresh.related) })
+			replaceTask(store, existing, fresh, item)
 			return false
 		}
 		// New task: completed ones only if the completed tasks of the list are loaded
@@ -702,6 +688,7 @@ export class LiveSync {
 	 */
 	removeTask(task) {
 		const { store } = this
+		saved(task)
 		store.commit('deleteTask', task)
 		store.commit('deleteTaskFromParent', { task, parent: this.findTask(task.calendar, task.related) })
 		store.commit('deleteTaskFromCalendar', task)

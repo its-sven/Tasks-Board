@@ -225,9 +225,12 @@ person and due date can be changed directly in the cell.
 			@close="menu = null">
 			<label v-if="menu.type === 'due'" class="tb-table__date-pick">
 				<span>{{ tbt('Pick a date') }}</span>
-				<input type="date"
+				<TbDateInput :key="menu.task.key"
+					ref="dateInput"
 					:value="isoDate(menu.task.dueMoment)"
-					@change="pickDate($event.target.value)">
+					:context="menu.task"
+					@commit="pickDate"
+					@cancel="closeDateMenu" />
 			</label>
 		</TbTableMenu>
 		<TbWaitDialog v-if="pendingWait"
@@ -261,6 +264,7 @@ import TbCommentBadge from './TbCommentBadge.vue'
 import TbCommentLine from './TbCommentLine.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
 import TbFailedBadge from './TbFailedBadge.vue'
+import TbDateInput from './TbDateInput.vue'
 import TbTableMenu from './TbTableMenu.vue'
 import TbTitleField from './TbTitleField.vue'
 import TbWaitDialog from './TbWaitDialog.vue'
@@ -296,6 +300,7 @@ export default {
 		TbAvatar,
 		TbCommentBadge,
 		TbCommentLine,
+		TbDateInput,
 		TbTableMenu,
 		TbWaitDialog,
 		TaskCheckbox,
@@ -604,7 +609,14 @@ export default {
 				this.$store.dispatch('loadTbAssignees', { calendar: task.calendar })
 			}
 		},
+		closeDateMenu() {
+			const anchor = this.menu?.anchor
+			this.menu = null
+			anchor?.focus?.()
+		},
 		async onMenuSelect(value) {
+			// A choice from the list wins over a half typed date
+			this.$refs.dateInput?.discard()
 			const { type, task } = this.menu
 			// Read the persons before the menu closes (they depend on it)
 			const people = this.people
@@ -639,11 +651,10 @@ export default {
 				showError(tbt('Could not change the task.'))
 			}
 		},
-		async pickDate(value) {
-			const task = this.menu?.task
-			this.menu = null
-			if (!task || !value) {
-				return
+		async pickDate(value, task) {
+			// The field may report while the menu is already closing or open for another task
+			if (this.menu?.task === task) {
+				this.menu = null
 			}
 			try {
 				await this.$store.dispatch('setDue', { task, due: moment(value, 'YYYY-MM-DD').startOf('day'), allDay: true })

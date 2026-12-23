@@ -1,5 +1,17 @@
 ## Unreleased
 
+### Fixed
+- The completion date of older tasks is translated ("Completed …")
+- After deleting a task, "Undo" is offered in every view, not only in the list
+- Deleting a task also deletes its completed subtasks, even when they are hidden
+- Completing a repeating task with fixed weekdays moves the start to the right day and keeps the time between start and due date
+- Repeating tasks limited to a number of times end after that number
+- Repeating tasks with an end date can be completed; after the last date the task stays completed
+- When saving, creating, deleting or moving fails, you are told in every view. An unsaved change stays on screen with "Try again" and "Discard changes"; typed text is not lost
+- Table: typing a due date no longer saves after the first digit. It is saved with Enter, when you leave the field or pick a day in the calendar; Esc discards it
+- Times in another time zone (from other apps) are shown in your own time, not as if they were local, and stay in their zone when changed
+- Tasks with a time zone (from other apps): changing or moving their dates no longer writes an invalid time that shifts the task. This also applies when completing a repeating task
+
 ### Changed
 - Sidebar: status, priority, progress and dates are on top and dependencies further down. Progress is a bar you set directly, in steps of 5; other values stay until you move it. Status, list and person have a name in front, and empty tags and dependencies take one "+ …" line
 - Priority in the sidebar: all values 1 to 9, grouped into Important (1–4), Normal (5) and Someday (6–9), plus "None". One tap saves
