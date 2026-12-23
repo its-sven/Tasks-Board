@@ -78,6 +78,20 @@ describe('unsaved changes', () => {
 		expect([...notice().querySelectorAll('button')].map(button => button.textContent)).toEqual(['Discard changes'])
 	})
 
+	it('keeps the change when a live update replaced the task in the meantime', async () => {
+		const current = task('1')
+		const edited = { ...one, conflict: 'etag', calendar: { tasks: { 1: current } } }
+		saveFailed(context, edited)
+		vi.runAllTimers()
+		expect(notice().textContent).not.toContain('Try again')
+		await retry()
+		expect(context.dispatch).toHaveBeenCalledWith('updateTask', edited)
+		reloadFromServer.mockResolvedValueOnce()
+		await discard()
+		expect(reloadFromServer).toHaveBeenCalledWith(context, current)
+		expect(isUnsaved(one)).toBe(false)
+	})
+
 	it('reports failed deletions once', () => {
 		actionFailed('delete')
 		actionFailed('delete')

@@ -22,6 +22,9 @@
  *
  */
 
+// Tasks Board: tell conflicts from network errors
+import '../tb/davErrors.js'
+
 import DavClient from '@nextcloud/cdav-library'
 import { generateRemoteUrl } from '@nextcloud/router'
 

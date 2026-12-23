@@ -36,12 +36,23 @@ export function replaceTask(store, existing, fresh, item) {
 }
 
 /**
- * Reads a task from the server again and drops local changes
+ * Reads a task from the server again and drops local changes. A task that no
+ * longer exists there goes away here too.
  *
  * @param {object} store The store (or an action context)
  * @param {object} task The task
  */
 export async function reloadFromServer(store, task) {
-	await task.dav.fetchCompleteData(true)
+	try {
+		await task.dav.fetchCompleteData(true)
+	} catch (error) {
+		if (error?.status !== 404) {
+			throw error
+		}
+		store.commit('deleteTask', task)
+		store.commit('deleteTaskFromParent', { task, parent: (task.related && task.calendar.tasks[task.related]) || null })
+		store.commit('deleteTaskFromCalendar', task)
+		return
+	}
 	replaceTask(store, task, new Task(task.dav.data, task.calendar), toRaw(task).dav)
 }

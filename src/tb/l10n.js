@@ -362,6 +362,8 @@ const translations = {
 		'Could not change the task.': 'Die Aufgabe konnte nicht geändert werden.',
 		'Not saved: your change to "{task}".': 'Nicht gespeichert: deine Änderung an „{task}“.',
 		'Not saved: your changes to {count} tasks.': 'Nicht gespeichert: deine Änderungen an {count} Aufgaben.',
+		'Not saved: "{task}" was changed somewhere else in the meantime. Copy your text if you still need it, then discard your change to load the current version.': 'Nicht gespeichert: „{task}“ wurde inzwischen woanders geändert. Kopiere deinen Text, falls du ihn noch brauchst, und verwirf dann deine Änderung, um den aktuellen Stand zu laden.',
+		'Not saved: {count} tasks were changed somewhere else in the meantime. Discard your changes to load the current versions.': 'Nicht gespeichert: {count} Aufgaben wurden inzwischen woanders geändert. Verwirf deine Änderungen, um den aktuellen Stand zu laden.',
 		'Try again': 'Erneut versuchen',
 		'Discard changes': 'Änderungen verwerfen',
 		'The server could not be reached. Your changes are kept.': 'Der Server ist nicht erreichbar. Deine Änderungen bleiben erhalten.',

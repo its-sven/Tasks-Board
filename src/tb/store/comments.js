@@ -13,6 +13,7 @@
 
 import Task from '../../models/task.js'
 import { addComment, commentId, editComment, readComments, removeComment } from '../comments.js'
+import { isUnsaved, saved } from '../unsaved.js'
 import { requestNotification } from './assignment.js'
 
 import { getCurrentUser } from '@nextcloud/auth'
@@ -43,6 +44,8 @@ async function reloadTask(context, task) {
 	context.commit('appendTasksToCalendar', { calendar, tasks: [fresh] })
 	context.commit('appendTasks', [fresh])
 	context.commit('addTaskToParent', { task: fresh, parent: context.rootGetters.getParentTask(fresh) })
+	// The change is made again on the fresh task
+	saved(task)
 	return context.rootState.tasks.tasks[fresh.key] || fresh
 }
 
@@ -56,6 +59,8 @@ async function reloadTask(context, task) {
  */
 async function saveChange(context, task, change) {
 	let current = task
+	// Loading the task again would drop another change that is not saved yet
+	const keep = isUnsaved(task)
 	for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
 		if (!change(current.vtodo)) {
 			return current
@@ -69,6 +74,9 @@ async function saveChange(context, task, change) {
 				throw new Error('Could not save the task')
 			}
 			return current
+		}
+		if (keep) {
+			throw new Error('The task has another change that is not saved')
 		}
 		if (attempt < ATTEMPTS) {
 			current = await reloadTask(context, current)

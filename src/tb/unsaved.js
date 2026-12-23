@@ -112,9 +112,15 @@ function warnBeforeLeaving(event) {
 	event.returnValue = ''
 }
 
-/** @return {object[]} The entries, with the task as it is in the store now */
+/**
+ * A live update can replace the task while a field is open. The change is then
+ * only in the task the field was opened with, so that one counts for the
+ * message and the next try, and the one in the store now for loading it again.
+ *
+ * @return {object[]} The entries: { task, current, context }
+ */
 function entries() {
-	return [...unsaved.values()].map(({ task, context }) => ({ task: task.calendar.tasks[task.uid] || task, context }))
+	return [...unsaved.values()].map(({ task, context }) => ({ task, current: task.calendar.tasks[task.uid] || task, context }))
 }
 
 /** Sends the changes again */
@@ -141,9 +147,9 @@ export async function discard() {
 	busy = true
 	let unreachable = false
 	try {
-		for (const { task, context } of entries()) {
+		for (const { task, current, context } of entries()) {
 			try {
-				await reloadFromServer(context, task)
+				await reloadFromServer(context, current)
 				saved(task)
 			} catch (error) {
 				console.error('Tasks Board: could not reload a task', task.uid, error)
@@ -165,6 +171,23 @@ function scheduleNotice() {
 	noticeTimer = setTimeout(showNotice, COLLECT)
 }
 
+/**
+ * @param {object[]} list The entries
+ * @param {boolean} conflict Whether all of them were changed elsewhere
+ * @return {string}
+ */
+function noticeText(list, conflict) {
+	if (list.length === 1) {
+		const task = list[0].task.summary
+		return conflict
+			? tbt('Not saved: "{task}" was changed somewhere else in the meantime. Copy your text if you still need it, then discard your change to load the current version.', { task })
+			: tbt('Not saved: your change to "{task}".', { task })
+	}
+	return conflict
+		? tbt('Not saved: {count} tasks were changed somewhere else in the meantime. Discard your changes to load the current versions.', { count: list.length })
+		: tbt('Not saved: your changes to {count} tasks.', { count: list.length })
+}
+
 /** Shows one message for all unsaved changes */
 function showNotice() {
 	toast?.hideToast()
@@ -177,9 +200,7 @@ function showNotice() {
 	const node = document.createElement('div')
 	node.className = 'tb-unsaved'
 	const text = document.createElement('p')
-	text.textContent = list.length === 1
-		? tbt('Not saved: your change to "{task}".', { task: list[0].task.summary })
-		: tbt('Not saved: your changes to {count} tasks.', { count: list.length })
+	text.textContent = noticeText(list, conflict)
 	node.append(text)
 	const button = (label, action) => {
 		const element = document.createElement('button')

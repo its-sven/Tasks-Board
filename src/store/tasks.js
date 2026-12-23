@@ -35,6 +35,7 @@ import { tbBeforeCreateTask } from '../tb/progress.js'
 import { showPendingDeletions } from '../tb/deletion.js'
 import { loadAllSubtasks } from '../tb/orphans.js'
 import { advanceSeries } from '../tb/recurrence.js'
+import { reloadFromServer } from '../tb/replace.js'
 import { actionFailed, saved, saveFailed } from '../tb/unsaved.js'
 
 import { DateTimeValue, RecurValue } from '@nextcloud/calendar-js'
@@ -1136,7 +1137,8 @@ const actions = {
 				if (error && error.status === 412) {
 					// Saving the new etag so that the user can manually
 					// trigger a fetchCompleteData without any further errors
-					task.conflict = error.xhr.getResponseHeader('etag')
+					// Tasks Board: the library passes the headers, there is no xhr
+					task.conflict = error.headers?.etag || true
 					task.syncStatus = new SyncStatus('conflict', t('tasks', 'Could not update the task because it was changed on the server. Please click to refresh it, local changes will be discarded.'))
 				} else {
 					task.syncStatus = new SyncStatus('error', t('tasks', 'Could not update the task.'))
@@ -1635,19 +1637,9 @@ const actions = {
 	 * @return {Promise}
 	 */
 	async fetchFullTask(context, { task }) {
-		if (task.conflict !== '') {
-			await context.commit('updateTaskEtag', { task })
-		}
-		return task.dav.fetchCompleteData()
-			.then((response) => {
-				const newTask = new Task(task.dav.data, task.calendar)
-				task.syncStatus = new SyncStatus('success', t('tasks', 'Successfully updated the task.'))
-				task.conflict = false
-				context.commit('updateTask', newTask)
-				// Tasks Board: the task shows the server version again
-				saved(task)
-			})
-			.catch((error) => { throw error })
+		// Tasks Board: the task object is replaced (see replace.js)
+		await reloadFromServer(context, task)
+		saved(task)
 	},
 
 	/**

@@ -1,4 +1,4 @@
-## Unreleased
+## 1.8.0 - 2026-12-23
 
 ### Changed
 - Sidebar: status, priority, progress and dates are on top and dependencies further down. Status, list and person have a name in front, empty tags and dependencies take one "+ …" line, all "+ …" lines look alike and long texts wrap instead of being cut off
@@ -9,6 +9,7 @@
 - Much faster with many tasks: opening the app, ticking off, searching and opening a board card. With several lists the first one still shows at once, the others follow together
 
 ### Fixed
+- When a task was changed somewhere else while you edited it, you are told so and can load the current version. Before, it looked like a network error and trying again never worked. A comment is added to the current version by itself
 - The completion date of older tasks is translated ("Completed …")
 - After deleting a task, "Undo" is offered in every view, not only in the list
 - Deleting a task also deletes its completed subtasks, even when they are hidden
