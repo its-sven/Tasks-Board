@@ -40,6 +40,7 @@ import AppNavigation from './views/AppNavigation.vue'
 import TbHoverCard from './tb/components/TbHoverCard.vue'
 import TbShortcuts from './tb/components/TbShortcuts.vue'
 import { startLiveSync } from './tb/live.js'
+import { applyTogether } from './tb/startup.js'
 import client from './services/cdav.js'
 
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
@@ -120,8 +121,11 @@ export default {
 		 */
 		fetchTasks() {
 			// wait for all calendars to have fetched their tasks
+			// Tasks Board: the first list at once, the others together (tb/startup.js)
+			const batch = applyTogether(this.calendars.length)
 			Promise.all(this.calendars.map(calendar =>
-				this.$store.dispatch('getTasksFromCalendar', { calendar, completed: false, related: null }),
+				this.$store.dispatch('getTasksFromCalendar', { calendar, completed: false, related: null, batch })
+					.finally(() => batch.done(calendar.id)),
 			)).then(() => {
 				this.loading = false
 				// Tasks Board: changes of others show up without reloading

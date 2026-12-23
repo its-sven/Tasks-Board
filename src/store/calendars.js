@@ -36,6 +36,7 @@
 import client from '../services/cdav.js'
 import Task from '../models/task.js'
 import { isParentInList, searchSubTasks } from './storeHelper.js'
+import { groupByParent } from '../tb/parents.js'
 import { findVTODObyState } from './cdav-requests.js'
 import { detectColor, uidToHexColor } from '../utils/color.js'
 import { mapCDavObjectToCalendarObject } from '../models/calendarObject.js'
@@ -840,9 +841,10 @@ const actions = {
 	 * @param {Calendar} data.calendar The calendar
 	 * @param {string} data.completed Are the requested tasks completed
 	 * @param {string} data.related The uid of the parent task
+	 * @param {object} [data.batch] Tasks Board: takes the lists over together (tb/startup.js)
 	 * @return {Promise}
 	 */
-	async getTasksFromCalendar(context, { calendar, completed = false, related = null }) {
+	async getTasksFromCalendar(context, { calendar, completed = false, related = null, batch = null }) {
 		try {
 			const response = await findVTODObyState(calendar, completed, related)
 			if (response) {
@@ -859,13 +861,20 @@ const actions = {
 					return task
 				})
 
+				// Tasks Board: at the start the lists are taken over together (tb/startup.js)
+				if (batch) {
+					await batch.ready(calendar.id)
+				}
+
 				// Initialize subtasks so we don't have to search for them on every change.
 				// We do have to manually adjust this list when a task is added, deleted or moved.
+				// Tasks Board: subtasks grouped by parent once (tb/parents.js) instead of
+				// searching all tasks again for every task
+				const loaded = groupByParent(tasks)
+				const inStore = groupByParent(Object.values(calendar.tasks))
 				tasks.forEach(
 					parent => {
-						const subTasks = tasks.filter(task => {
-							return task.related === parent.uid
-						})
+						const subTasks = loaded.get(parent.uid) ?? []
 
 						// Convert list into an array and remove duplicate
 						parent.subTasks = subTasks.reduce((list, task) => {
@@ -877,7 +886,7 @@ const actions = {
 						}, parent.subTasks)
 
 						// In case we already have subtasks of this task in the store, add them as well.
-						const subTasksInStore = context.getters.getTasksByParent(parent)
+						const subTasksInStore = inStore.get(parent.uid) ?? []
 						subTasksInStore.forEach(
 							subTask => {
 								context.commit('addTaskToParent', { task: subTask, parent })
@@ -885,7 +894,8 @@ const actions = {
 						)
 
 						// If necessary, add the tasks as subtasks to parent tasks already present in the store.
-						if (!related) {
+						// Tasks Board: only subtasks have a parent to search for
+						if (!related && parent.related) {
 							const parentParent = context.getters.getTaskByUid(parent.related)
 							context.commit('addTaskToParent', { task: parent, parent: parentParent })
 						}

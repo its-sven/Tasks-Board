@@ -31,7 +31,9 @@ import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
 import { isAssignedTo } from '../tb/assignee.js'
+import { dayBounds, timeOf } from '../tb/day.js'
 import { isListHidden } from '../tb/hidden.js'
+import { parentFinder } from '../tb/parents.js'
 import { isTemplateCalendar } from '../tb/templates.js'
 import { followUpState, hasWaitingTag, isFollowUpDue, isTaskWaiting } from '../tb/waiting.js'
 import { getCurrentUser } from '@nextcloud/auth'
@@ -139,7 +141,10 @@ function isTaskCurrent(task) {
 	if (hasWaitingTag(task)) {
 		return followUpState(task) !== 'pending'
 	}
-	return !task.startMoment.isValid() || task.startMoment.diff(moment(), 'days', true) < 0 || task.dueMoment.diff(moment(), 'days', true) < 0
+	// Tasks Board: compare timestamps (NaN without a date) instead of copying moments
+	const start = timeOf(task, 'start')
+	const now = Date.now()
+	return Number.isNaN(start) || start < now || timeOf(task, 'due') < now
 }
 
 /**
@@ -149,17 +154,9 @@ function isTaskCurrent(task) {
  * @return {boolean}
  */
 function isTaskToday(task) {
-	return (today(task.startMoment) || today(task.dueMoment))
-}
-
-/**
- * Checks if a date is today
- *
- * @param {moment} date The date as moment
- * @return {boolean}
- */
-function today(date) {
-	return date.isValid() && date.diff(moment().startOf('day'), 'days', true) < 1
+	// Tasks Board: before tomorrow (false without a date), see tb/day.js
+	const { tomorrow } = dayBounds()
+	return timeOf(task, 'start') < tomorrow || timeOf(task, 'due') < tomorrow
 }
 
 /**
@@ -169,17 +166,9 @@ function today(date) {
  * @return {boolean}
  */
 function isTaskWeek(task) {
-	return (week(task.startMoment) || week(task.dueMoment))
-}
-
-/**
- * Checks if a date lies within the next week
- *
- * @param {moment} date The date as moment
- * @return {boolean}
- */
-function week(date) {
-	return date.isValid() && date.diff(moment().startOf('day'), 'days', true) < 7
+	// Tasks Board: before the day in seven days (false without a date), see tb/day.js
+	const { nextWeek } = dayBounds()
+	return timeOf(task, 'start') < nextWeek || timeOf(task, 'due') < nextWeek
 }
 
 /**
@@ -246,9 +235,9 @@ function overdue(date) {
  * @return {boolean}
  */
 function isParentInList(task, tasks) {
-	return Object.values(tasks).some(t => {
-		return t.uid === task.related
-	})
+	// Tasks Board: lookup instead of search (tb/parents.js); findRootTasks and
+	// friends prepare the lookup once per list
+	return parentFinder(tasks)(task)
 }
 
 /**

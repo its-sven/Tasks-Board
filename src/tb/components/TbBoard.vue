@@ -77,6 +77,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 								:show-calendar="showCalendar"
 								:show-parent="view.cards === 'all' || !!collectionId"
 								:active="element.uri === $route.params.taskId"
+								:open-path="openPath"
 								:show-assignee="lanes !== 'assignee'"
 								@open="openTask"
 								@toggle-completed="toggleCompleted" />
@@ -113,6 +114,7 @@ import {
 	laneTaskDefaults,
 	manualOrderChanges,
 } from '../board.js'
+import { openPathKeys } from '../fold.js'
 import { tbt } from '../l10n.js'
 import { priorityGroupLabel } from '../priority.js'
 import { sort as tbSort } from '../sort.js'
@@ -191,6 +193,14 @@ export default {
 		},
 		manualOrder() {
 			return this.view.boardOrder === 'manual'
+		},
+		/**
+		 * The task open in the sidebar and the tasks above it, once for all cards
+		 *
+		 * @return {Set<string>} Their keys
+		 */
+		openPath() {
+			return openPathKeys(this.$route.params.taskId ? this.$store.getters.getTaskByRoute(this.$route) : null)
 		},
 	},
 	methods: {
