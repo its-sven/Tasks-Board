@@ -44,7 +44,7 @@ use Sabre\VObject\Reader;
  */
 class ReminderService {
 	/** Version of the cached info, raise when ReminderInfo changes */
-	private const CACHE_VERSION = 1;
+	private const CACHE_VERSION = 2;
 	private const CACHE_TTL = 7 * 24 * 3600;
 	/** Calendar objects per query */
 	private const BLOCK = 500;
@@ -276,15 +276,34 @@ class ReminderService {
 			'uri' => (string)$row['calendaruri'],
 			'displayName' => (string)$row['displayname'],
 		];
-		$recipient = $calendar['owner'];
-		$assignee = isset($info['assignee']) && is_string($info['assignee']) && $info['assignee'] !== '' ? $info['assignee'] : null;
-		if ($assignee !== null) {
+		$recipients = [];
+		foreach (is_array($info['assignees'] ?? null) ? $info['assignees'] : [] as $assignee) {
 			$key = $calendar['id'] . '|' . $assignee;
 			$memo['member'][$key] ??= $this->assignments->isMember($calendar, $assignee);
 			if ($memo['member'][$key]) {
-				$recipient = $assignee;
+				$recipients[] = $assignee;
 			}
 		}
+		$sent = 0;
+		foreach ($recipients ?: [$calendar['owner']] as $index => $recipient) {
+			// Every person has a mark of their own, the first one the mark of the task as in earlier versions
+			$sent += $this->remindPerson($row, $info, $calendar, $recipient, $index === 0 ? '' : '|' . $recipient, $memo, $canLimit, $taskSeconds);
+		}
+		return $sent;
+	}
+
+	/**
+	 * Sends the reminders of one task to one person
+	 *
+	 * @param array $row Calendar object row (see fetchBlock())
+	 * @param array $info As returned by ReminderInfo
+	 * @param array $calendar The list
+	 * @param string $recipient The person
+	 * @param string $markSuffix Added to the sent mark of the task
+	 * @param array $memo Per-run cache, see remind()
+	 * @return int Number of notifications sent
+	 */
+	private function remindPerson(array $row, array $info, array $calendar, string $recipient, string $markSuffix, array &$memo, bool $canLimit, int $taskSeconds): int {
 		$key = $calendar['id'] . '|' . $recipient;
 		$memo['template'][$key] ??= $this->isTemplateList($calendar, $recipient);
 		if ($memo['template'][$key]) {
@@ -311,10 +330,10 @@ class ReminderService {
 
 		$reminders = [];
 		if (($info['followUp'] ?? null) !== null) {
-			$reminders[] = ['followup', $calendar['id'] . ':' . $taskUid, ReminderInfo::localDate($info['followUp'], $zone), 'notifyFollowUp'];
+			$reminders[] = ['followup', $calendar['id'] . ':' . $taskUid . $markSuffix, ReminderInfo::localDate($info['followUp'], $zone), 'notifyFollowUp'];
 		}
 		if (($info['due'] ?? null) !== null) {
-			$reminders[] = ['due', 'due:' . $calendar['id'] . ':' . $taskUid, ReminderInfo::localDate($info['due'], $zone), 'notifyDue'];
+			$reminders[] = ['due', 'due:' . $calendar['id'] . ':' . $taskUid . $markSuffix, ReminderInfo::localDate($info['due'], $zone), 'notifyDue'];
 		}
 		$sent = 0;
 		foreach ($reminders as [$type, $mark, $date, $pref]) {

@@ -2,14 +2,15 @@
  * SPDX-FileCopyrightText: 2026 Sven Würth
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import tbAssignment from '../../../../src/tb/store/assignment.js'
-import { assigneesOf } from '../../../../src/tb/assignee.js'
+import tbAssignment, { tbAssignmentPlugin } from '../../../../src/tb/store/assignment.js'
+import { assigneesOf, writeAssignees } from '../../../../src/tb/assignee.js'
 import Requests from '../../../../src/services/requests.js'
 
 import { describe, expect, it, vi } from 'vitest'
 
 import { makeCalendar, makeTask } from './helpers.js'
 
+vi.mock('@nextcloud/auth', async original => ({ ...await original(), getCurrentUser: () => ({ uid: 'me', displayName: 'Me' }) }))
 vi.mock('../../../../src/services/requests.js', () => ({ default: { get: vi.fn(), post: vi.fn(async () => ({ data: { data: {} } })) } }))
 
 /**
@@ -63,12 +64,12 @@ describe('assignment - changing the persons', () => {
 		expect(dispatch.mock.calls.map(call => call[0])).toEqual(['updateTask', 'updateTask', 'updateTask'])
 	})
 
-	it('does not notify the first person again when another one is added', async () => {
+	it('names only the new persons to the server', async () => {
 		const { set } = setup()
 		await set([max])
-		expect(Requests.post.mock.calls.map(call => call[1].type)).toEqual(['assigned'])
 		await set([max, anna])
-		expect(Requests.post).toHaveBeenCalledTimes(1)
+		await set([anna])
+		expect(Requests.post.mock.calls.map(call => [call[1].type, call[1].persons])).toEqual([['assigned', ['max']], ['assigned', ['anna']], ['assigned', []]])
 	})
 
 	it('does nothing if the persons stay the same', async () => {
@@ -77,5 +78,44 @@ describe('assignment - changing the persons', () => {
 		dispatch.mockClear()
 		await set([anna, max])
 		expect(dispatch).not.toHaveBeenCalled()
+	})
+})
+
+describe('assignment - a task is completed', () => {
+	const person = (uid, assignedBy) => ({ uid, displayName: uid, assignedBy })
+
+	/**
+	 * Completes a task as "me" and saves it
+	 *
+	 * @param {Array} people The assigned persons
+	 * @return {Promise<string[]>} Types of the requests to the server
+	 */
+	async function complete(people) {
+		Requests.post.mockClear()
+		const task = makeTask(makeCalendar('work'), { uid: 't1' })
+		task._tbAssignees = writeAssignees(task.vtodo, people)
+		const listeners = {}
+		tbAssignmentPlugin({
+			getters: { getParentTask: () => null },
+			subscribe: listener => { listeners.mutation = listener },
+			subscribeAction: ({ after }) => { listeners.after = after },
+		})
+		task.complete = 100
+		listeners.mutation({ type: 'setComplete', payload: { task } })
+		listeners.after({ type: 'updateTask', payload: task })
+		await Promise.resolve()
+		return Requests.post.mock.calls.map(call => call[1].type)
+	}
+
+	it('tells the server when others share or assigned the task', async () => {
+		expect(await complete([person('me', 'boss')])).toEqual(['completed'])
+		expect(await complete([person('me', 'me'), person('anna', 'me')])).toEqual(['completed'])
+		// Nobody to tell, but the notification of the assigned person is obsolete
+		expect(await complete([person('anna', 'me')])).toEqual(['completed'])
+	})
+
+	it('stays quiet for tasks of my own', async () => {
+		expect(await complete([person('me', 'me')])).toEqual([])
+		expect(await complete([])).toEqual([])
 	})
 })

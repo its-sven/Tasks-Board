@@ -1,4 +1,4 @@
-import { assigneesOf, isAssignedTo, matchesAssigneeFilter, peopleOf, readAssignees, UNASSIGNED, writeAssignees } from '../../../../src/tb/assignee.js'
+import { assigneesOf, completedRecipients, isAssignedTo, matchesAssigneeFilter, peopleOf, readAssignees, UNASSIGNED, writeAssignees } from '../../../../src/tb/assignee.js'
 import { buildBoard, laneTaskDefaults } from '../../../../src/tb/board.js'
 import { applyNewTaskDefaults, DEFAULT_PREFS } from '../../../../src/tb/progress.js'
 import { groupTasks, sort } from '../../../../src/tb/sort.js'
@@ -149,6 +149,11 @@ describe('assignee - several persons', () => {
 		expect(matchesAssigneeFilter(task, { tbAssignees: ['anna'] })).toBe(true)
 		expect(matchesAssigneeFilter(task, { tbAssignees: [UNASSIGNED] })).toBe(false)
 		expect(peopleOf([task]).map(person => person.uid)).toEqual(['anna', 'max'])
+	})
+
+	it('names everyone who hears that the task is done, each once', () => {
+		expect(completedRecipients(shared()).sort()).toEqual(['anna', 'max'])
+		expect(completedRecipients(shared('t', [ANNA], 'max'))).toEqual(['max'])
 	})
 
 	it('hands all persons on to new subtasks', () => {

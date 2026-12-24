@@ -57,13 +57,14 @@ class BoardController extends Controller {
 	 * @param string $calendarId List id as in the app URL
 	 * @param string $taskUri File name of the task
 	 * @param string $commentId Id of the new comment (type comment)
+	 * @param string[]|null $persons Who is newly assigned (type assigned)
 	 */
 	#[NoAdminRequired]
-	public function notify(string $type, string $calendarId, string $taskUri, string $commentId = ''): JSONResponse {
+	public function notify(string $type, string $calendarId, string $taskUri, string $commentId = '', ?array $persons = null): JSONResponse {
 		if ($this->userId === null) {
 			return new JSONResponse(['status' => 'error', 'message' => 'not logged in'], Http::STATUS_UNAUTHORIZED);
 		}
-		return new JSONResponse(['status' => 'success', 'data' => $this->assignments->notify($this->userId, $type, $calendarId, $taskUri, $commentId)]);
+		return new JSONResponse(['status' => 'success', 'data' => $this->assignments->notify($this->userId, $type, $calendarId, $taskUri, $commentId, $persons === null ? null : array_filter($persons, 'is_string'))]);
 	}
 
 	/**

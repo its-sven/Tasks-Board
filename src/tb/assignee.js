@@ -190,6 +190,21 @@ export function isAssignedTo(task, uid) {
 }
 
 /**
+ * Who hears that a task was completed: whoever assigned it and, if several persons
+ * share the task, all of them (same rule as AssignmentService::completedRecipients)
+ *
+ * @param {object} task The task
+ * @return {string[]} User ids
+ */
+export function completedRecipients(task) {
+	const people = assigneesOf(task)
+	return [...new Set([
+		...people.map(person => person.assignedBy),
+		...(people.length > 1 ? people.map(person => person.uid) : []),
+	])].filter(Boolean)
+}
+
+/**
  * Whether a task matches the person filter (empty filter matches everything)
  *
  * @param {object} task The task
