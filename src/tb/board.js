@@ -352,7 +352,7 @@ export function collectionTaskProperties(collectionId, { allDay = false, me = nu
 	case 'current':
 		return { start: now.format('YYYY-MM-DDTHH:mm:ss') }
 	case 'assigned':
-		return { tbAssignee: me }
+		return { tbAssignees: me ? [me] : [] }
 	case 'waiting':
 		return { tbWaitDays: 7 }
 	case 'followup':

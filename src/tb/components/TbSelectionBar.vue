@@ -59,7 +59,9 @@ actions for all selected tasks at once.
 				<NcActionButton v-for="person in people"
 					:key="person.uid"
 					:close-after-click="true"
-					@click="run('assign', person)">
+					:model-value="assignedToAll(person)"
+					type="checkbox"
+					@click="run(assignedToAll(person) ? 'unassign' : 'assign', person)">
 					<template #icon>
 						<span class="tb-menu-icon">
 							<TbAvatar :person="person" :size="20" />
@@ -182,6 +184,7 @@ actions for all selected tasks at once.
 </template>
 
 <script>
+import { isAssignedTo } from '../assignee.js'
 import { dueChoices } from '../dates.js'
 import { tbt } from '../l10n.js'
 import { priorityChoices } from '../priority.js'
@@ -356,6 +359,13 @@ export default {
 					this.$store.dispatch('loadTbAssignees', { calendar: task.calendar })
 				}
 			}
+		},
+		/**
+		 * @param {object} person A person
+		 * @return {boolean} Whether all selected tasks are assigned to the person
+		 */
+		assignedToAll(person) {
+			return this.tasks.every(task => isAssignedTo(task, person.uid))
 		},
 		async run(action, value = null) {
 			if (this.busy) {

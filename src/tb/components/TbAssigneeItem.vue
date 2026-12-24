@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
 <!--
-Sidebar row "Assigned to": one person with access to the list.
+Sidebar row "Assigned to": one or several persons with access to the list.
 -->
 <template>
 	<div class="property__item tb-assignee"
@@ -13,8 +13,8 @@ Sidebar row "Assigned to": one person with access to the list.
 			<AccountOutline :size="20" />
 		</span>
 		<div v-if="readOnly" class="tb-assignee__readonly">
-			<TbAvatar v-if="assignee"
-				:person="assignee"
+			<TbAvatars v-if="assignees.length"
+				:people="assignees"
 				:size="20"
 				show-name />
 			<span v-else class="tb-assignee__empty">{{ tbt('Not assigned') }}</span>
@@ -22,20 +22,22 @@ Sidebar row "Assigned to": one person with access to the list.
 		<NcSelectUsers v-else
 			class="tb-assignee__select"
 			:model-value="selected"
+			:multiple="true"
 			:options="options"
 			:loading="loading"
-			:placeholder="tbt('Assign to …')"
 			:input-label="tbt('Assigned to')"
 			:label-outside="true"
 			:aria-label-clear-selected="tbt('Remove assignment')"
 			@update:model-value="change" />
+		<!-- NcSelect shows no placeholder when several entries can be chosen -->
+		<span v-if="!readOnly && !assignees.length" class="tb-assignee__hint" aria-hidden="true">{{ tbt('Assign to …') }}</span>
 	</div>
 </template>
 
 <script>
 import { tbt } from '../l10n.js'
-import { assigneeOf } from '../assignee.js'
-import TbAvatar from './TbAvatar.vue'
+import { assigneesOf } from '../assignee.js'
+import TbAvatars from './TbAvatars.vue'
 
 import { showError } from '@nextcloud/dialogs'
 import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
@@ -63,7 +65,7 @@ export default {
 	components: {
 		AccountOutline,
 		NcSelectUsers,
-		TbAvatar,
+		TbAvatars,
 	},
 	props: {
 		task: {
@@ -76,8 +78,8 @@ export default {
 		},
 	},
 	computed: {
-		assignee() {
-			return assigneeOf(this.task)
+		assignees() {
+			return assigneesOf(this.task)
 		},
 		people() {
 			return this.$store.getters.tbAssigneesFor(this.task.calendar.id)
@@ -87,14 +89,12 @@ export default {
 		},
 		options() {
 			const options = this.people.map(toOption)
-			// Keep showing an assignee who no longer has access (e.g. share removed)
-			if (this.assignee && !options.some(option => option.id === this.assignee.uid)) {
-				options.unshift(toOption(this.assignee))
-			}
-			return options
+			// Keep showing assignees who no longer have access (e.g. share removed)
+			const missing = this.assignees.filter(person => !options.some(option => option.id === person.uid))
+			return [...missing.map(toOption), ...options]
 		},
 		selected() {
-			return this.assignee ? (this.options.find(option => option.id === this.assignee.uid) || toOption(this.assignee)) : null
+			return this.assignees.map(person => this.options.find(option => option.id === person.uid))
 		},
 	},
 	watch: {
@@ -109,10 +109,10 @@ export default {
 	},
 	methods: {
 		tbt,
-		async change(option) {
-			const person = option ? { uid: option.id, displayName: option.displayName, email: option.email } : null
+		async change(options) {
+			const people = (options || []).map(option => ({ uid: option.id, displayName: option.displayName, email: option.email }))
 			try {
-				await this.$store.dispatch('setTbAssignee', { task: this.task, person })
+				await this.$store.dispatch('setTbAssignees', { task: this.task, people })
 			} catch (error) {
 				console.error(error)
 				showError(tbt('Could not change the assignment.'))
@@ -124,6 +124,7 @@ export default {
 
 <style lang="scss" scoped>
 .tb-assignee {
+	position: relative;
 	display: flex;
 	align-items: center;
 	width: 100%;
@@ -153,6 +154,17 @@ export default {
 		min-width: 0;
 		padding-inline-start: 8px;
 		color: var(--color-main-text);
+	}
+
+	&__hint {
+		position: absolute;
+		inset-inline-start: 8px;
+		color: var(--color-text-maxcontrast);
+		pointer-events: none;
+	}
+
+	&__select:is(.vs--open, :focus-within) + &__hint {
+		display: none;
 	}
 
 	&__empty {

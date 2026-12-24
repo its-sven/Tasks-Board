@@ -27,7 +27,7 @@
 import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
-import { matchesAssigneeFilter, readAssignee, syncAssigneePartstat } from '../tb/assignee.js'
+import { matchesAssigneeFilter, readAssignees, syncAssigneePartstat } from '../tb/assignee.js'
 import { readComments } from '../tb/comments.js'
 import { readDependsOn, readLinks } from '../tb/dependencies.js'
 import { dateMoment, writeDate } from '../tb/zones.js'
@@ -129,8 +129,8 @@ export default class Task {
 		this._pinned = this.vtodo.getFirstPropertyValue('x-pinned') === 'true'
 		this._location = this.vtodo.getFirstPropertyValue('location') || ''
 		this._customUrl = this.vtodo.getFirstPropertyValue('url') || ''
-		// Tasks Board: assigned person (ATTENDEE with X-NC-USERID)
-		this._tbAssignee = readAssignee(this.vtodo)
+		// Tasks Board: assigned persons (ATTENDEE with X-NC-USERID)
+		this._tbAssignees = readAssignees(this.vtodo)
 		// Tasks Board: dependencies this task has as predecessor (RFC 9253)
 		this._tbLinks = readLinks(this.vtodo)
 		// Tasks Board: tasks this task depends on (DEPENDS-ON from other apps, RFC 9253)

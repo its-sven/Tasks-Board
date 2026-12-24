@@ -1,4 +1,4 @@
-import { assigneeOf, matchesAssigneeFilter, peopleOf, readAssignee, UNASSIGNED, writeAssignee } from '../../../../src/tb/assignee.js'
+import { assigneesOf, isAssignedTo, matchesAssigneeFilter, peopleOf, readAssignees, UNASSIGNED, writeAssignees } from '../../../../src/tb/assignee.js'
 import { buildBoard, laneTaskDefaults } from '../../../../src/tb/board.js'
 import { applyNewTaskDefaults, DEFAULT_PREFS } from '../../../../src/tb/progress.js'
 import { groupTasks, sort } from '../../../../src/tb/sort.js'
@@ -14,24 +14,24 @@ describe('assignee - stored as ATTENDEE', () => {
 	it('reads an assignment written by another Tasks Board client', () => {
 		const calendar = makeCalendar('work')
 		const task = makeTask(calendar, { uid: 't1', attendee: 'ATTENDEE;CN=Max Muster;X-NC-USERID=max;X-TASKS-BOARD-ASSIGNED-BY=admin;SCHEDULE-AGENT=CLIENT:mailto:max@example.com' })
-		expect(assigneeOf(task)).toEqual({ uid: 'max', displayName: 'Max Muster', email: 'max@example.com', assignedBy: 'admin' })
+		expect(assigneesOf(task)).toEqual([{ uid: 'max', displayName: 'Max Muster', email: 'max@example.com', assignedBy: 'admin' }])
 	})
 
 	it('ignores attendees of other clients and keeps them', () => {
 		const calendar = makeCalendar('work')
 		const task = makeTask(calendar, { uid: 't2', attendee: 'ATTENDEE;CN=Extern:mailto:extern@example.com' })
-		expect(assigneeOf(task)).toBe(null)
-		writeAssignee(task.vtodo, MAX, 'admin')
+		expect(assigneesOf(task)).toEqual([])
+		writeAssignees(task.vtodo, [MAX], 'admin')
 		const attendees = task.vtodo.getAllProperties('attendee')
 		expect(attendees).toHaveLength(2)
-		writeAssignee(task.vtodo, null, 'admin')
+		writeAssignees(task.vtodo, [], 'admin')
 		expect(task.vtodo.getAllProperties('attendee').map(p => p.getFirstValue())).toEqual(['mailto:extern@example.com'])
 	})
 
 	it('writes one assignee with the parameters other clients understand', () => {
 		const vtodo = new ICAL.Component('vtodo')
-		writeAssignee(vtodo, MAX, 'admin')
-		writeAssignee(vtodo, ANNA, 'admin')
+		writeAssignees(vtodo, [MAX], 'admin')
+		writeAssignees(vtodo, [ANNA], 'admin')
 		const attendees = vtodo.getAllProperties('attendee')
 		expect(attendees).toHaveLength(1)
 		const text = attendees[0].toICALString()
@@ -39,25 +39,25 @@ describe('assignee - stored as ATTENDEE', () => {
 		expect(text).toContain('SCHEDULE-AGENT=CLIENT')
 		expect(text).toContain('X-TASKS-BOARD-ASSIGNED-BY=admin')
 		expect(text).toContain('urn:x-nextcloud:user:anna')
-		expect(readAssignee(vtodo)).toMatchObject({ uid: 'anna', displayName: 'Anna Beispiel' })
+		expect(readAssignees(vtodo)).toMatchObject([{ uid: 'anna', displayName: 'Anna Beispiel' }])
 	})
 
 	it('survives saving and loading', () => {
 		const calendar = makeCalendar('work')
 		const task = makeTask(calendar, { uid: 't3' })
-		task._tbAssignee = writeAssignee(task.vtodo, MAX, 'admin')
+		task._tbAssignees = writeAssignees(task.vtodo, [MAX], 'admin')
 		const ics = ICAL.stringify(task.jCal)
 		const again = makeTask(makeCalendar('x'), { uid: 'dummy' })
 		again.vCalendar = new ICAL.Component(ICAL.parse(ics))
 		again.initTodo()
-		expect(assigneeOf(again)).toMatchObject({ uid: 'max', email: 'max@example.com', assignedBy: 'admin' })
+		expect(assigneesOf(again)).toMatchObject([{ uid: 'max', email: 'max@example.com', assignedBy: 'admin' }])
 	})
 
 	it('filters and collects people', () => {
 		const calendar = makeCalendar('work')
 		const a = makeTask(calendar, { uid: 'a' })
 		const b = makeTask(calendar, { uid: 'b' })
-		a._tbAssignee = writeAssignee(a.vtodo, MAX, 'admin')
+		a._tbAssignees = writeAssignees(a.vtodo, [MAX], 'admin')
 		expect(matchesAssigneeFilter(a, { tags: [] })).toBe(true)
 		expect(matchesAssigneeFilter(a, { tbAssignees: ['max'] })).toBe(true)
 		expect(matchesAssigneeFilter(b, { tbAssignees: ['max'] })).toBe(false)
@@ -73,8 +73,8 @@ describe('assignee - sorting, groups, board rows, subtasks', () => {
 		const t1 = makeTask(calendar, { uid: 't1', summary: 'Zeta', status: 'NEEDS-ACTION' })
 		const t2 = makeTask(calendar, { uid: 't2', summary: 'Alpha', status: 'NEEDS-ACTION' })
 		const t3 = makeTask(calendar, { uid: 't3', summary: 'Beta', status: 'NEEDS-ACTION' })
-		t1._tbAssignee = writeAssignee(t1.vtodo, ANNA, 'admin')
-		t3._tbAssignee = writeAssignee(t3.vtodo, MAX, 'admin')
+		t1._tbAssignees = writeAssignees(t1.vtodo, [ANNA], 'admin')
+		t3._tbAssignees = writeAssignees(t3.vtodo, [MAX], 'admin')
 		return { calendar, t1, t2, t3 }
 	}
 
@@ -101,9 +101,59 @@ describe('assignee - sorting, groups, board rows, subtasks', () => {
 		const { calendar, t3 } = setup()
 		const sub = makeTask(calendar, { uid: 's1', related: 't3' })
 		applyNewTaskDefaults(sub, t3, DEFAULT_PREFS)
-		expect(assigneeOf(sub)).toMatchObject({ uid: 'max', assignedBy: 'admin' })
+		expect(assigneesOf(sub)).toMatchObject([{ uid: 'max', assignedBy: 'admin' }])
 		const other = makeTask(calendar, { uid: 's2', related: 't3' })
 		applyNewTaskDefaults(other, t3, { ...DEFAULT_PREFS, inheritFromParent: false })
-		expect(assigneeOf(other)).toBe(null)
+		expect(assigneesOf(other)).toEqual([])
+	})
+})
+
+describe('assignee - several persons', () => {
+	const shared = (uid = 'both', people = [MAX, ANNA], by = 'max') => {
+		const task = makeTask(makeCalendar('work'), { uid, summary: uid, status: 'NEEDS-ACTION' })
+		task._tbAssignees = writeAssignees(task.vtodo, people, by)
+		return task
+	}
+
+	it('stores one ATTENDEE per person and survives saving and loading', () => {
+		const task = shared()
+		expect(task.vtodo.getAllProperties('attendee')).toHaveLength(2)
+		const again = makeTask(makeCalendar('x'), { uid: 'dummy' })
+		again.vCalendar = new ICAL.Component(ICAL.parse(ICAL.stringify(task.jCal)))
+		again.initTodo()
+		expect(assigneesOf(again).map(person => person.uid)).toEqual(['max', 'anna'])
+	})
+
+	it('keeps who assigned a person when another one is added or removed', () => {
+		const task = shared('t', [MAX], 'boss')
+		expect(writeAssignees(task.vtodo, [MAX, ANNA], 'max').map(person => [person.uid, person.assignedBy])).toEqual([['max', 'boss'], ['anna', 'max']])
+		expect(writeAssignees(task.vtodo, [ANNA], 'someone').map(person => [person.uid, person.assignedBy])).toEqual([['anna', 'max']])
+	})
+
+	it('leaves the answer of the others and attendees of other apps as they are', () => {
+		const calendar = makeCalendar('work')
+		const task = makeTask(calendar, { uid: 't', attendee: 'ATTENDEE;CN=Max Muster;PARTSTAT=ACCEPTED;X-NC-USERID=max;X-TASKS-BOARD-ASSIGNED-BY=boss;X-OTHER=1:mailto:max@example.com\r\nATTENDEE;CN=Extern:mailto:extern@example.com' })
+		const lines = () => task.vtodo.getAllProperties('attendee').map(property => property.toICALString())
+		const before = lines()
+		expect(before).toHaveLength(2)
+		writeAssignees(task.vtodo, [...assigneesOf(task), ANNA], 'max')
+		expect(lines()).toHaveLength(3)
+		expect(lines().slice(0, 2)).toEqual(before)
+		writeAssignees(task.vtodo, [MAX], 'someone')
+		expect(lines()).toEqual(before)
+	})
+
+	it('belongs to each of them, in filters and people lists', () => {
+		const task = shared()
+		expect(['max', 'anna', 'eve'].map(uid => isAssignedTo(task, uid))).toEqual([true, true, false])
+		expect(matchesAssigneeFilter(task, { tbAssignees: ['anna'] })).toBe(true)
+		expect(matchesAssigneeFilter(task, { tbAssignees: [UNASSIGNED] })).toBe(false)
+		expect(peopleOf([task]).map(person => person.uid)).toEqual(['anna', 'max'])
+	})
+
+	it('hands all persons on to new subtasks', () => {
+		const sub = makeTask(makeCalendar('work'), { uid: 's', related: 'both' })
+		applyNewTaskDefaults(sub, shared(), DEFAULT_PREFS)
+		expect(assigneesOf(sub).map(person => [person.uid, person.assignedBy])).toEqual([['max', 'max'], ['anna', 'max']])
 	})
 })

@@ -56,7 +56,7 @@ off in the settings.
 					<CircleOutline v-else :size="16" />
 					<span class="tb-hover__text">{{ sub.summary }}</span>
 					<span v-if="!sub.closed && sub.dueMoment && sub.dueMoment.isValid()" class="tb-hover__meta">{{ shortDate(sub.dueMoment) }}</span>
-					<span v-if="sub._tbAssignee" class="tb-hover__meta">{{ sub._tbAssignee.displayName }}</span>
+					<span v-if="sub._tbAssignees.length" class="tb-hover__meta">{{ peopleLabel(sub._tbAssignees) }}</span>
 				</li>
 			</ul>
 
@@ -124,14 +124,16 @@ off in the settings.
 				</div>
 			</div>
 
-			<!-- Assigned person -->
+			<!-- Assigned persons -->
 			<div v-else-if="kind === 'assignee'" class="tb-hover__body tb-hover__facts">
-				<div><strong>{{ task._tbAssignee.displayName }}</strong></div>
-				<div v-if="task._tbAssignee.email" class="tb-hover__meta">
-					{{ task._tbAssignee.email }}
-				</div>
-				<div v-if="assignedBy" class="tb-hover__meta">
-					{{ tbt('Assigned by {name}', { name: assignedBy }) }}
+				<div v-for="person in task._tbAssignees" :key="person.uid">
+					<div><strong>{{ person.displayName }}</strong></div>
+					<div v-if="person.email" class="tb-hover__meta">
+						{{ person.email }}
+					</div>
+					<div v-if="assignedBy(person)" class="tb-hover__meta">
+						{{ tbt('Assigned by {name}', { name: assignedBy(person) }) }}
+					</div>
 				</div>
 			</div>
 
@@ -162,6 +164,7 @@ import { commentAuthor, commentLine } from '../comments.js'
 import { shortDate } from '../dates.js'
 import { canHover, checklistItems, daysFromToday, dependencyLines, durationDays, HIDE_DELAY, hoverPreviewOn, previewPosition, previewSubtasks, progressFromSubtasks, SHOW_DELAY, taskByKey } from '../hover.js'
 import { tbt } from '../l10n.js'
+import { peopleLabel } from '../assignee.js'
 import { renderReadOnly } from '../markdown.js'
 import { nowMixin } from '../now.js'
 import { followUpDate, followUpState, hasWaitingTag, isFollowUpAlarm, waitingTag } from '../waiting.js'
@@ -237,7 +240,7 @@ export default {
 			case 'deps': return this.depGroups.some(group => group.lines.length)
 			case 'followUp': return !!this.followUpText
 			case 'dates': return this.validStart || this.validDue
-			case 'assignee': return !!task._tbAssignee
+			case 'assignee': return task._tbAssignees.length > 0
 			case 'progress': return true
 			case 'alarms': return this.alarmTexts.length > 0
 			default: return false
@@ -306,14 +309,6 @@ export default {
 			const days = durationDays(this.task)
 			return days && days > 1 ? days : null
 		},
-		assignedBy() {
-			const uid = this.task._tbAssignee?.assignedBy
-			if (!uid || uid === this.task._tbAssignee.uid) {
-				return ''
-			}
-			const people = this.$store.state.tbAssignment?.assignees?.[this.task.calendar.id]?.people || []
-			return people.find(person => person.uid === uid)?.displayName || uid
-		},
 		fromSubtasks() {
 			return progressFromSubtasks(this.task, this.$store.getters.tbPrefs)
 		},
@@ -358,6 +353,19 @@ export default {
 		this.hide()
 	},
 	methods: {
+		peopleLabel,
+		/**
+		 * @param {object} person An assigned person
+		 * @return {string} Who assigned the task to that person ('' for themselves)
+		 */
+		assignedBy(person) {
+			const uid = person.assignedBy
+			if (!uid || uid === person.uid) {
+				return ''
+			}
+			const people = this.$store.state.tbAssignment?.assignees?.[this.task.calendar.id]?.people || []
+			return people.find(other => other.uid === uid)?.displayName || uid
+		},
 		tbt,
 		shortDate,
 		commentAuthor,

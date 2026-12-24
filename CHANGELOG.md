@@ -2,6 +2,10 @@
 
 ### Added
 - French translation of the texts added by Tasks Board: app, collections and notifications
+- Assign a task to several persons: in the sidebar, the table and for selected tasks. The task shows under "Assigned to me" and in the filter for each of them, new subtasks take over all of them, and completing it completes it for everyone. Adding or removing a person leaves the others as they are
+
+### Notes
+- Tasks Board up to 1.8.0 shows only the first person of a task, and changing the person there removes the others. Update all installations before you assign several persons
 
 ## 1.8.0 - 2026-12-23
 

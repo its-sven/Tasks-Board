@@ -266,7 +266,7 @@ export default {
 					...collectionTaskProperties(this.collectionId, { allDay: this.$store.state.settings.settings.allDay, me: currentPerson(this.$store.getters) }),
 					...(priority && { priority }),
 					...(related && { related }),
-					...(assignee && { tbAssignee: { ...assignee, assignedBy: currentUid() } }),
+					...(assignee && { tbAssignees: [{ ...assignee, assignedBy: currentUid() }] }),
 				})
 				if (created && assignee && assignee.uid !== currentUid()) {
 					requestNotification('assigned', created)

@@ -9,7 +9,7 @@
  */
 
 import Requests from '../../services/requests.js'
-import { assigneeOf, writeAssignee } from '../assignee.js'
+import { assigneeOf, assigneesOf, writeAssignees } from '../assignee.js'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import { generateUrl } from '@nextcloud/router'
@@ -97,16 +97,16 @@ const mutations = {
 	},
 
 	/**
-	 * Sets the assigned person of a task (without saving)
+	 * Sets the assigned persons of a task (without saving)
 	 *
 	 * @param {object} state The module state
 	 * @param {object} data Destructuring object
 	 * @param {object} data.task The task
-	 * @param {object|null} data.person The person or null
+	 * @param {Array} data.people The persons
 	 * @param {string} data.assignedBy User id of the person who assigns
 	 */
-	tbSetAssignee(state, { task, person, assignedBy }) {
-		task._tbAssignee = writeAssignee(task.vtodo, person, assignedBy)
+	tbSetAssignees(state, { task, people, assignedBy }) {
+		task._tbAssignees = writeAssignees(task.vtodo, people, assignedBy)
 		task.updateLastModified?.()
 	},
 }
@@ -141,30 +141,37 @@ const actions = {
 	},
 
 	/**
-	 * Assigns a task to a person (or removes the assignment), saves it and
-	 * notifies the person.
+	 * Sets the assigned persons of a task (none: removes the assignment), saves it
+	 * and notifies. So far the server only knows the first person, so it is only
+	 * asked when that person changes.
 	 *
 	 * @param {object} context The store context
 	 * @param {object} data Destructuring object
 	 * @param {object} data.task The task
-	 * @param {object|null} data.person { uid, displayName, email } or null
+	 * @param {Array} data.people [{ uid, displayName, email }]
 	 * @param {boolean} data.notify Send a notification
 	 * @return {Promise}
 	 */
-	async setTbAssignee(context, { task, person, notify = true }) {
+	async setTbAssignees(context, { task, people, notify = true }) {
 		const before = assigneeOf(task)
-		if ((before?.uid || null) === (person?.uid || null)) {
+		const uids = assigneesOf(task).map(person => person.uid)
+		const wanted = people.map(person => person.uid)
+		if (uids.length === wanted.length && uids.every(uid => wanted.includes(uid))) {
 			return
 		}
 		const me = currentUid()
-		context.commit('tbSetAssignee', { task, person, assignedBy: me })
+		context.commit('tbSetAssignees', { task, people, assignedBy: me })
 		await context.dispatch('updateTask', task)
 		// Nobody is told about a change that was not saved
 		if (!notify || task.syncStatus?.status === 'error') {
 			return
 		}
+		const after = assigneeOf(task)
+		if (before?.uid === after?.uid) {
+			return
+		}
 		// Also when the assignment was removed: the server removes outdated notifications
-		if ((person && person.uid !== me) || (before && before.uid !== me)) {
+		if ((after && after.uid !== me) || (before && before.uid !== me)) {
 			await requestNotification('assigned', task)
 		}
 	},
