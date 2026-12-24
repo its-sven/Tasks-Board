@@ -146,6 +146,9 @@ everything below them. A click on a task opens it in the sidebar.
 					<p v-if="part.dimension === 'tag'" class="tb-dash__note">
 						{{ tbt('A task with several tags counts once per tag.') }}
 					</p>
+					<p v-if="part.dimension === 'person' && tasks.some(task => task._tbAssignees.length > 1)" class="tb-dash__note">
+						{{ tbt('A task with several persons counts once per person.') }}
+					</p>
 					<TbDashBars :groups="part.groups"
 						:states="stateLegend"
 						:as-table="!!tableViews[part.dimension]"
@@ -230,7 +233,7 @@ everything below them. A click on a task opens it in the sidebar.
 </template>
 
 <script>
-import { assigneeOf } from '../assignee.js'
+import { assigneesOf, peopleLabel, peopleOf } from '../assignee.js'
 import { loadCompletedTasks } from '../closed.js'
 import { shortDate } from '../dates.js'
 import { followUpDate, isWaitingTagName } from '../waiting.js'
@@ -339,15 +342,7 @@ export default {
 			return task ? { key: task.key, summary: task.summary } : null
 		},
 		peopleOptions() {
-			const people = new Map()
-			for (const task of this.allTasks) {
-				const person = assigneeOf(task)
-				if (person?.uid && !people.has(person.uid)) {
-					people.set(person.uid, { uid: person.uid, displayName: person.displayName || person.uid })
-				}
-			}
-			const sorted = [...people.values()].sort((a, b) => a.displayName.localeCompare(b.displayName))
-			return [...sorted, { uid: NOBODY, displayName: tbt('Not assigned') }]
+			return [...peopleOf(this.allTasks), { uid: NOBODY, displayName: tbt('Not assigned') }]
 		},
 		selectedPeople() {
 			return this.peopleOptions.filter(person => this.filters.people.includes(person.uid))
@@ -414,7 +409,7 @@ export default {
 		attentionLists() {
 			const lists = attention(this.tasks, this.now)
 			const date = (value) => shortDate(value)
-			const person = (task) => assigneeOf(task)?.displayName || ''
+			const person = (task) => peopleLabel(assigneesOf(task))
 			return [
 				{ key: 'overdue', title: this.stateLabel('overdue'), icon: AlertCircleOutline, tasks: lists.overdue, hint: tbt('Open and past the due date'), meta: task => [person(task), tbt('due {date}', { date: date(task.dueMoment) })].filter(Boolean).join(' · ') },
 				{ key: 'followups', title: tbt('Follow-up due'), icon: BellAlertOutline, tasks: lists.followUps, hint: tbt('Waiting, the follow-up date is reached'), meta: task => [person(task), date(followUpDate(task, this.now))].filter(Boolean).join(' · ') },

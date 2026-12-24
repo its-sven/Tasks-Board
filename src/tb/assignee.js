@@ -179,6 +179,25 @@ export function peopleKey(people) {
 }
 
 /**
+ * The persons of a task after it was dragged from one person to another. Only the
+ * person it was dragged from is replaced, the others stay.
+ *
+ * @param {Array} people The assigned persons
+ * @param {object|null} from The person it was dragged from (null: nobody)
+ * @param {object|null} to The person it was dropped on (null: nobody)
+ * @return {Array}
+ */
+export function replacePerson(people, from, to) {
+	const others = people.filter(person => person.uid !== from?.uid && person.uid !== to?.uid)
+	if (!to) {
+		return others
+	}
+	const index = people.findIndex(person => person.uid === from?.uid)
+	others.splice(index < 0 ? others.length : index, 0, people.find(person => person.uid === to.uid) || to)
+	return others
+}
+
+/**
  * Whether a task is assigned to a user (alone or together with others)
  *
  * @param {object} task The task

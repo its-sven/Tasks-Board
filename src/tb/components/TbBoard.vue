@@ -78,7 +78,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 								:show-parent="view.cards === 'all' || !!collectionId"
 								:active="element.uri === $route.params.taskId"
 								:open-path="openPath"
-								:show-assignee="lanes !== 'assignee'"
+								:show-assignee="lanes !== 'assignee' || element._tbAssignees.length > 1"
 								@open="openTask"
 								@toggle-completed="toggleCompleted" />
 						</template>
@@ -119,6 +119,7 @@ import { tbt } from '../l10n.js'
 import { priorityGroupLabel } from '../priority.js'
 import { sort as tbSort } from '../sort.js'
 import { dragOrigin, restoreDragged } from '../sortable.js'
+import { assigneesOf, replacePerson } from '../assignee.js'
 import { statusLabel } from '../status.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { currentPerson, currentUid, requestNotification } from '../store/assignment.js'
@@ -309,7 +310,8 @@ export default {
 		},
 		sortableOptions(lane, column) {
 			return {
-				group: 'tb-board-' + lane.key,
+				// Cards stay in their row, except from one person to another
+				group: 'tb-board-' + (this.lanes === 'assignee' ? 'assignee' : lane.key),
 				sort: this.manualOrder && MANUAL_COLUMNS.includes(column),
 				animation: 150,
 				delay: 300,
@@ -350,13 +352,13 @@ export default {
 		},
 
 		/**
-		 * A card was dropped into another column.
+		 * A card was dropped into another column or on another person.
 		 * The DOM change of SortableJS is reverted, the store change re-renders the board.
 		 *
 		 * @param {object} $event The SortableJS event
 		 */
-		onAdd($event) {
-			const { item } = $event
+		async onAdd($event) {
+			const { item, from } = $event
 			this.restoreDrag(item)
 			// Look up by key (uid + list): URIs are only unique within one list
 			const task = this.tasks.find(task => task.key === item.dataset.taskKey)
@@ -368,11 +370,21 @@ export default {
 			const position = this.manualOrder && MANUAL_COLUMNS.includes(column)
 				? { cards: this.columnCards($event.to.dataset.lane, column), index: $event.newIndex }
 				: null
-			if (column === 'waiting') {
-				this.pendingWait = { task, position }
+			let people = null
+			if (from.dataset.lane !== $event.to.dataset.lane) {
+				const [source, target] = [from, $event.to].map(list => this.board.find(lane => lane.key === list.dataset.lane)?.assignee || null)
+				if (target && !(await this.$store.dispatch('loadTbAssignees', { calendar: task.calendar })).some(person => person.uid === target.uid)) {
+					showError(tbt('{name} has no access to the list of this task.', { name: target.displayName }))
+					return
+				}
+				people = replacePerson(assigneesOf(task), source, target)
+			}
+			const sameColumn = from.dataset.column === column
+			if (column === 'waiting' && !sameColumn) {
+				this.pendingWait = { task, position, people }
 				return
 			}
-			this.move(task, column, null, position)
+			this.move(task, sameColumn ? null : column, null, position, people)
 		},
 		/**
 		 * A card was moved within its column (manual order only)
@@ -411,13 +423,24 @@ export default {
 			await Promise.all(changes.map(change => this.$store.dispatch('setSortOrder', change)))
 		},
 		confirmWait(date) {
-			const { task, position } = this.pendingWait
+			const { task, position, people } = this.pendingWait
 			this.pendingWait = null
-			this.move(task, 'waiting', date, position)
+			this.move(task, 'waiting', date, position, people)
 		},
-		async move(task, column, waitUntil = null, position = null) {
+		/**
+		 * @param {object} task The task
+		 * @param {string|null} column Its new column, null if it stays
+		 * @param {moment|null} waitUntil Follow-up date (column "waiting")
+		 * @param {object|null} position Where the card was dropped (manual order)
+		 * @param {Array|null} people The new persons, null if they stay
+		 */
+		async move(task, column, waitUntil = null, position = null, people = null) {
 			try {
-				await this.$store.dispatch('moveTaskToBoardColumn', { task, column, waitUntil })
+				// Both at once, so the card moves in one step
+				await Promise.all([
+					people && this.$store.dispatch('setTbAssignees', { task, people }),
+					column && this.$store.dispatch('moveTaskToBoardColumn', { task, column, waitUntil }),
+				])
 				if (position) {
 					await this.applyOrder(position.cards, task, position.index)
 				}

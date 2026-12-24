@@ -1,7 +1,8 @@
-import { assigneesOf, completedRecipients, isAssignedTo, matchesAssigneeFilter, peopleOf, readAssignees, UNASSIGNED, writeAssignees } from '../../../../src/tb/assignee.js'
+import { assigneesOf, completedRecipients, isAssignedTo, matchesAssigneeFilter, peopleOf, readAssignees, replacePerson, UNASSIGNED, writeAssignees } from '../../../../src/tb/assignee.js'
 import { buildBoard, laneTaskDefaults } from '../../../../src/tb/board.js'
 import { applyNewTaskDefaults, DEFAULT_PREFS } from '../../../../src/tb/progress.js'
 import { groupTasks, sort } from '../../../../src/tb/sort.js'
+import { breakdown, filterTasks, summary } from '../../../../src/tb/stats.js'
 import { makeCalendar, makeTask } from './helpers.js'
 
 import ICAL from 'ical.js'
@@ -154,6 +155,32 @@ describe('assignee - several persons', () => {
 	it('names everyone who hears that the task is done, each once', () => {
 		expect(completedRecipients(shared()).sort()).toEqual(['anna', 'max'])
 		expect(completedRecipients(shared('t', [ANNA], 'max'))).toEqual(['max'])
+	})
+
+	it('shows up under each person in groups and board rows', () => {
+		const tasks = [shared('a'), shared('b', [MAX]), shared('c', [])]
+		const uids = list => list.map(task => task.uid)
+		expect(groupTasks(tasks, 'assignee').map(group => [group.value, uids(group.tasks)])).toEqual([['Anna Beispiel', ['a']], ['Max Muster', ['a', 'b']], [null, ['c']]])
+		const lanes = buildBoard(tasks, { lanes: 'assignee', calendars: [] })
+		expect(lanes.map(lane => [lane.title, uids(lane.columns.open)])).toEqual([['Anna Beispiel', ['a']], ['Max Muster', ['a', 'b']], [undefined, ['c']]])
+	})
+
+	it('counts for each person in the dashboard, but once in the totals', () => {
+		const tasks = [shared('a'), shared('b', [MAX])]
+		expect(breakdown(tasks, 'person').map(group => [group.key, group.total])).toEqual([['user:max', 2], ['user:anna', 1]])
+		expect(summary(tasks).remaining).toBe(2)
+		expect(filterTasks(tasks, { people: ['anna'] })).toHaveLength(1)
+	})
+
+	it('replaces only the person a card is dragged from', () => {
+		const eve = { uid: 'eve' }
+		const uids = (...args) => replacePerson(...args).map(person => person.uid)
+		expect(uids([MAX, ANNA], MAX, eve)).toEqual(['eve', 'anna'])
+		expect(uids([MAX, ANNA], ANNA, eve)).toEqual(['max', 'eve'])
+		// On a person who is there already, on nobody, from nobody
+		expect(uids([MAX, ANNA], MAX, ANNA)).toEqual(['anna'])
+		expect(uids([MAX, ANNA], MAX, null)).toEqual(['anna'])
+		expect(uids([], null, eve)).toEqual(['eve'])
 	})
 
 	it('hands all persons on to new subtasks', () => {

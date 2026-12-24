@@ -201,7 +201,7 @@ On phones the timeline is only shown, not changed.
 										{{ statusLabel(row.task) }}
 									</template>
 									<template v-else-if="column.key === 'progress' && row.task.complete > 0">{{ row.task.complete }} %</template>
-									<TbAvatar v-else-if="column.key === 'assignee' && row.assignee" :person="row.assignee" :size="20" />
+									<TbAvatars v-else-if="column.key === 'assignee' && row.assignees.length" :people="row.assignees" :size="20" />
 								</span>
 							</div>
 							<div class="tb-timeline__lane"
@@ -346,7 +346,7 @@ On phones the timeline is only shown, not changed.
 </template>
 
 <script>
-import { assigneeOf } from '../assignee.js'
+import { assigneeOf, assigneesOf } from '../assignee.js'
 import { commentAuthor, commentLine, latestComment } from '../comments.js'
 import { boardColumn, followUpDate, followUpState, hasWaitingTag } from '../waiting.js'
 import { isOverdue, shortDate } from '../dates.js'
@@ -356,9 +356,10 @@ import { tbt } from '../l10n.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { statusLabel } from '../status.js'
 import { treeRows } from '../table.js'
-import { barGeometry, dayAt, DEFAULT_SCALE, dragDays, drawnDates, groupTimelineTasks, headerCells, joinSpans, linkPath, outsideParent, rowSpan, SCALES, timelineColumns, visibleRange } from '../timeline.js'
+import { barGeometry, dayAt, DEFAULT_SCALE, dragDays, drawnDates, groupTimelineTasks, headerCells, joinSpans, linkedRows, linkPath, outsideParent, rowSpan, SCALES, timelineColumns, visibleRange } from '../timeline.js'
 import { scrollerHeightMixin, viewMixin } from '../view.js'
 import TbAvatar from './TbAvatar.vue'
+import TbAvatars from './TbAvatars.vue'
 import { uidToHexColor } from '../../utils/color.js'
 
 import { showError, showInfo } from '@nextcloud/dialogs'
@@ -391,6 +392,7 @@ export default {
 		Delete,
 		NcButton,
 		TbAvatar,
+		TbAvatars,
 		TimerSandEmpty,
 	},
 	mixins: [viewMixin, scrollerHeightMixin(56)],
@@ -511,7 +513,7 @@ export default {
 				this.pushRows(rows, tree(roots), spanOf)
 				return rows
 			}
-			for (const group of groupTimelineTasks(roots, this.groupBy, assigneeOf)) {
+			for (const group of groupTimelineTasks(roots, this.groupBy, assigneesOf)) {
 				const key = 'group:' + group.key
 				const expanded = !this.$store.getters.isTbTimelineCollapsed(key)
 				const header = {
@@ -526,7 +528,7 @@ export default {
 				}
 				rows.push(header)
 				if (expanded) {
-					this.pushRows(rows, tree(group.tasks), spanOf)
+					this.pushRows(rows, tree(group.tasks), spanOf, header)
 				}
 			}
 			return rows
@@ -551,57 +553,58 @@ export default {
 			const rowOf = new Map()
 			this.rows.forEach((row, index) => {
 				if (!row.group && row.span) {
-					rowOf.set(row.task.key, { row, index })
+					rowOf.set(row.task.key, [...(rowOf.get(row.task.key) || []), { row, index }])
 				}
 			})
 			const result = []
-			for (const [key, { row, index }] of rowOf) {
-				for (const link of this.$store.getters.tbSuccessors(row.task)) {
-					const target = rowOf.get(link.task.key)
-					if (!target) {
+			for (const [key, sources] of rowOf) {
+				const task = sources[0].row.task
+				for (const link of this.$store.getters.tbSuccessors(task)) {
+					const targets = rowOf.get(link.task.key)
+					if (!targets) {
 						continue
 					}
 					const [fromEnd, toEnd] = LINK_ENDS[link.type]
-					const path = linkPath(
-						{ x: this.anchorX(row, fromEnd), y: this.rowY(index), out: fromEnd === 'end' ? 1 : -1 },
-						{ x: this.anchorX(target.row, toEnd), y: this.rowY(target.index), entry: toEnd === 'start' ? 1 : -1 },
-						10,
-						this.rowHeight,
-					)
-					const conflict = linkConflict(row.task, link.task, link.type, link.gap)
-					result.push({
-						key: key + '>' + link.task.key,
-						from: row.task,
+					const conflict = linkConflict(task, link.task, link.type, link.gap)
+					linkedRows(sources, targets).forEach(([source, target], count) => result.push({
+						key: key + '>' + link.task.key + (count ? '#' + count : ''),
+						from: task,
 						to: link.task,
 						type: link.type,
-						path,
+						path: linkPath(
+							{ x: this.anchorX(source.row, fromEnd), y: this.rowY(source.index), out: fromEnd === 'end' ? 1 : -1 },
+							{ x: this.anchorX(target.row, toEnd), y: this.rowY(target.index), entry: toEnd === 'start' ? 1 : -1 },
+							10,
+							this.rowHeight,
+						),
 						conflict,
-						title: row.task.summary + ' → ' + link.task.summary + ' · ' + linkTypeLabel(link.type) + (conflict ? ' · ' + tbt('The dates do not fit') : ''),
-					})
+						title: task.summary + ' → ' + link.task.summary + ' · ' + linkTypeLabel(link.type) + (conflict ? ' · ' + tbt('The dates do not fit') : ''),
+					}))
 				}
 			}
 			const drawn = new Set(result.map(item => item.from.key + '>' + item.to.key))
-			for (const [key, { row, index }] of rowOf) {
-				for (const other of this.$store.getters.tbNeededBy(row.task)) {
-					const target = rowOf.get(other.key)
-					if (!target || drawn.has(key + '>' + other.key)) {
+			for (const [key, sources] of rowOf) {
+				const task = sources[0].row.task
+				for (const other of this.$store.getters.tbNeededBy(task)) {
+					const targets = rowOf.get(other.key)
+					if (!targets || drawn.has(key + '>' + other.key)) {
 						continue
 					}
-					result.push({
-						key: 'needs:' + key + '>' + other.key,
-						from: row.task,
+					linkedRows(sources, targets).forEach(([source, target], count) => result.push({
+						key: 'needs:' + key + '>' + other.key + (count ? '#' + count : ''),
+						from: task,
 						to: other,
 						type: null,
 						path: linkPath(
-							{ x: this.anchorX(row, 'end'), y: this.rowY(index), out: 1 },
+							{ x: this.anchorX(source.row, 'end'), y: this.rowY(source.index), out: 1 },
 							{ x: this.anchorX(target.row, 'start'), y: this.rowY(target.index), entry: 1 },
 							10,
 							this.rowHeight,
 						),
 						conflict: false,
 						needs: true,
-						title: other.summary + ' · ' + tbt('Depends on') + ': ' + row.task.summary + ' · ' + tbt('Set in another app. Tasks Board does not move dates along it.'),
-					})
+						title: other.summary + ' · ' + tbt('Depends on') + ': ' + task.summary + ' · ' + tbt('Set in another app. Tasks Board does not move dates along it.'),
+					}))
 				}
 			}
 			return result
@@ -649,7 +652,7 @@ export default {
 				let key
 				let label
 				if (this.colorBy === 'assignee') {
-					const person = assigneeOf(task)
+					const person = row.person
 					key = person ? person.uid : '-'
 					label = person ? (person.displayName || person.uid) : tbt('Nobody assigned')
 				} else if (this.colorBy === 'status') {
@@ -700,9 +703,8 @@ export default {
 			const target = this.todayLeft > visible * 2 / 3 ? this.todayLeft - visible / 4 : 0
 			scroller.scrollTo({ left: target, behavior: smooth ? 'smooth' : 'auto' })
 		},
-		colorOf(task) {
+		colorOf(task, person) {
 			if (this.colorBy === 'assignee') {
-				const person = assigneeOf(task)
 				return person ? uidToHexColor(person.uid) : 'var(--color-text-maxcontrast)'
 			}
 			if (this.colorBy === 'status') {
@@ -777,8 +779,9 @@ export default {
 		 * @param {Array} rows The rows so far
 		 * @param {Array} tree Entries from treeRows
 		 * @param {Function} spanOf task => span
+		 * @param {object|null} group The group header above the rows
 		 */
-		pushRows(rows, tree, spanOf) {
+		pushRows(rows, tree, spanOf, group = null) {
 			const parents = []
 			for (const entry of tree) {
 				parents.length = entry.depth
@@ -789,17 +792,23 @@ export default {
 				if (!span && !followUp && !this.showUndated) {
 					continue
 				}
+				// The colour of a task with several persons: the one whose group it is in, otherwise the first
+				const people = assigneesOf(entry.task)
+				const person = people.find(({ uid }) => uid === group?.person?.uid) || assigneeOf(entry.task)
 				rows.push({
 					...entry,
-					key: entry.task.key,
+					// Grouped by person, a task has a row under each of its persons
+					key: (group ? group.key + '/' : '') + entry.task.key,
+					groupKey: group?.key,
 					span,
 					followUp,
 					followUpDue: !!followUp && !followUp.isAfter(this.now, 'day'),
 					followUpEditable: !!followUp && !this.touch && !isTaskReadOnly(entry.task),
 					waiting: !entry.task.closed && boardColumn(entry.task, this.now) === 'waiting',
 					outside: outsideParent(span, parent && parent.span),
-					assignee: assigneeOf(entry.task),
-					color: this.colorOf(entry.task),
+					assignees: people,
+					person,
+					color: this.colorOf(entry.task, person),
 					editable: this.canEdit(entry.task, span),
 					drawable: !span && this.canChange(entry.task),
 					linkable: !!span && this.showLinks && this.canChange(entry.task),
