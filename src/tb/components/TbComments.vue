@@ -6,7 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <!--
 Comments of a task in the sidebar (below the notes): the current state of
 the work, newest first, with author and time. Everyone with write access can
-comment; only the author can change or remove a comment.
+comment; only the author can change or remove a comment. "@" mentions a person
+with access to the list (see mentions.js).
 -->
 <template>
 	<section v-if="!readOnly || comments.length" id="tb-sidebar-comments" class="tb-comments">
@@ -16,14 +17,17 @@ comment; only the author can change or remove a comment.
 			<span v-if="comments.length" class="tb-comments__count">{{ comments.length }}</span>
 		</h3>
 		<form v-if="!readOnly" class="tb-comments__new" @submit.prevent="add">
-			<textarea ref="input"
+			<TbMentionInput ref="input"
 				v-model="draft"
-				class="tb-comments__input"
 				rows="2"
 				:maxlength="maxLength"
 				:placeholder="tbt('Current state or comment …')"
 				:aria-label="tbt('New comment')"
 				:disabled="busy"
+				:people="people"
+				:mentions="draftMentions"
+				@mention="draftMentions.push($event)"
+				@request-people="loadPeople"
 				@keydown.enter.ctrl.prevent="add"
 				@keydown.enter.meta.prevent="add" />
 			<NcButton type="submit"
@@ -71,16 +75,19 @@ comment; only the author can change or remove a comment.
 					</NcActions>
 				</div>
 				<form v-if="editing === comment.id" class="tb-comments__edit" @submit.prevent="saveEdit(comment)">
-					<textarea ref="editInput"
+					<TbMentionInput ref="editInput"
 						v-model="editText"
-						class="tb-comments__input"
 						rows="3"
 						:maxlength="maxLength"
 						:aria-label="tbt('Edit comment')"
 						:disabled="busy"
+						:people="people"
+						:mentions="editMentions"
+						@mention="editMentions.push($event)"
+						@request-people="loadPeople"
+						@escape="cancelEdit"
 						@keydown.enter.ctrl.prevent="saveEdit(comment)"
-						@keydown.enter.meta.prevent="saveEdit(comment)"
-						@keydown.esc.stop.prevent="editing = null" />
+						@keydown.enter.meta.prevent="saveEdit(comment)" />
 					<div class="tb-comments__edit-buttons">
 						<NcButton size="small" :disabled="busy" @click="editing = null">
 							{{ tbt('Cancel') }}
@@ -93,8 +100,8 @@ comment; only the author can change or remove a comment.
 						</NcButton>
 					</div>
 				</form>
-				<!-- eslint-disable-next-line vue/no-v-html -- sanitized by DOMPurify in renderReadOnly() -->
-				<div v-else class="tb-comments__text tb-note" v-html="html(comment.text)" />
+				<!-- eslint-disable-next-line vue/no-v-html -- sanitized by DOMPurify, names escaped in renderComment() -->
+				<div v-else class="tb-comments__text tb-note" v-html="html(comment)" />
 			</li>
 		</ul>
 		<NcButton v-if="hiddenCount"
@@ -110,9 +117,10 @@ comment; only the author can change or remove a comment.
 <script>
 import { canChangeComment, COMMENT_MAX_LENGTH } from '../comments.js'
 import { tbt } from '../l10n.js'
-import { renderReadOnly } from '../markdown.js'
+import { renderComment } from '../mentions.js'
 import { nowMixin } from '../now.js'
 import TbAvatar from './TbAvatar.vue'
+import TbMentionInput from './TbMentionInput.vue'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import { showError } from '@nextcloud/dialogs'
@@ -137,6 +145,7 @@ export default {
 		NcButton,
 		PencilOutline,
 		TbAvatar,
+		TbMentionInput,
 		TrashCanOutline,
 	},
 	mixins: [nowMixin],
@@ -153,6 +162,9 @@ export default {
 	data() {
 		return {
 			draft: '',
+			/** Who was chosen with "@": { uid, label } */
+			draftMentions: [],
+			editMentions: [],
 			busy: false,
 			editing: null,
 			editText: '',
@@ -161,6 +173,9 @@ export default {
 		}
 	},
 	computed: {
+		people() {
+			return this.$store.getters.tbAssigneesFor(this.task.calendar?.id)
+		},
 		comments() {
 			return this.task._tbComments || []
 		},
@@ -174,6 +189,7 @@ export default {
 	watch: {
 		'task.key'() {
 			this.draft = ''
+			this.draftMentions = []
 			this.editing = null
 			this.showAll = false
 		},
@@ -194,7 +210,18 @@ export default {
 		exactTime(comment) {
 			return moment(comment.created).format('LLL')
 		},
-		html: renderReadOnly,
+		html(comment) {
+			return renderComment(comment.text, comment.mentions)
+		},
+		loadPeople() {
+			this.$store.dispatch('loadTbAssignees', { calendar: this.task.calendar })
+		},
+		cancelEdit(event) {
+			// Escape closes the editor, not the sidebar
+			event.preventDefault()
+			event.stopPropagation()
+			this.editing = null
+		},
 		async add() {
 			const text = this.draft.trim()
 			if (!text || this.busy) {
@@ -202,8 +229,9 @@ export default {
 			}
 			this.busy = true
 			try {
-				await this.$store.dispatch('tbAddComment', { task: this.task, text })
+				await this.$store.dispatch('tbAddComment', { task: this.task, text, mentions: [...this.draftMentions] })
 				this.draft = ''
+				this.draftMentions = []
 			} catch (error) {
 				console.error(error)
 				showError(tbt('Could not save the comment.'))
@@ -215,6 +243,7 @@ export default {
 		startEdit(comment) {
 			this.editing = comment.id
 			this.editText = comment.text
+			this.editMentions = [...(comment.mentions || [])]
 			// A moment later: the closing menu takes the focus back first
 			setTimeout(() => {
 				const input = Array.isArray(this.$refs.editInput) ? this.$refs.editInput[0] : this.$refs.editInput
@@ -227,7 +256,7 @@ export default {
 			}
 			this.busy = true
 			try {
-				await this.$store.dispatch('tbEditComment', { task: this.task, id: comment.id, text: this.editText })
+				await this.$store.dispatch('tbEditComment', { task: this.task, id: comment.id, text: this.editText, mentions: [...this.editMentions] })
 				this.editing = null
 			} catch (error) {
 				console.error(error)

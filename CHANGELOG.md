@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Added
+- @-mentions in comments: type @ and pick a person with access to the list (mouse, touch or arrow keys and Enter). The name is highlighted, and the person gets a notification with a link to the task, also without being assigned. Who already hears of the comment gets the mention only. Editing a comment notifies only newly mentioned persons. New notification setting "When someone mentions me in a comment" (on by default). Other apps show the comment as plain text
 - Updated translations from the original Tasks app
 - French translation of the texts added by Tasks Board: app, collections and notifications
 - Assign a task to several persons: in the sidebar, the table and for selected tasks. The task shows under "Assigned to me" and in the filter for each of them, new subtasks take over all of them, and completing it completes it for everyone. Adding or removing a person leaves the others as they are

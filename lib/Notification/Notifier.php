@@ -15,7 +15,7 @@ use OCP\Notification\UnknownNotificationException;
 use OCP\ServerVersion;
 
 /**
- * Texts and links of the Tasks Board notifications (assigned, completed, comment, follow-up, due today)
+ * Texts and links of the Tasks Board notifications (assigned, completed, comment, mention, follow-up, due today)
  */
 class Notifier implements INotifier {
 	/** Texts in German, French and English (English is used for all other languages) */
@@ -28,6 +28,7 @@ class Notifier implements INotifier {
 			'followup' => 'Wiedervorlage fällig: {task}',
 			'due' => 'Heute fällig: {task}',
 			'comment' => '{actor} hat eine Aufgabe kommentiert: {task}',
+			'mention' => '{actor} hat dich in einem Kommentar erwähnt: {task}',
 			'list' => 'Liste: {list}',
 		],
 		'fr' => [
@@ -38,6 +39,7 @@ class Notifier implements INotifier {
 			'followup' => 'À relancer : {task}',
 			'due' => 'Échéance aujourd’hui : {task}',
 			'comment' => '{actor} a commenté une tâche : {task}',
+			'mention' => '{actor} vous a mentionné dans un commentaire : {task}',
 			'list' => 'Liste : {list}',
 		],
 		'en' => [
@@ -48,6 +50,7 @@ class Notifier implements INotifier {
 			'followup' => 'Follow-up due: {task}',
 			'due' => 'Due today: {task}',
 			'comment' => '{actor} commented on a task: {task}',
+			'mention' => '{actor} mentioned you in a comment: {task}',
 			'list' => 'List: {list}',
 		],
 	];
@@ -90,7 +93,7 @@ class Notifier implements INotifier {
 			throw new UnknownNotificationException();
 		}
 		$subject = $notification->getSubject();
-		if (!in_array($subject, ['assigned', 'completed', 'comment', 'followup', 'due'], true)) {
+		if (!in_array($subject, ['assigned', 'completed', 'comment', 'mention', 'followup', 'due'], true)) {
 			throw new UnknownNotificationException();
 		}
 		$texts = self::TEXTS[substr($languageCode, 0, 2)] ?? self::TEXTS['en'];
@@ -130,7 +133,7 @@ class Notifier implements INotifier {
 		// The message: the beginning of the comment, then the list
 		$lines = [];
 		$excerpt = trim((string)($params['excerpt'] ?? ''));
-		if ($subject === 'comment' && $excerpt !== '') {
+		if (in_array($subject, ['comment', 'mention'], true) && $excerpt !== '') {
 			$lines[] = $excerpt;
 		}
 		$listName = (string)($params['calendarName'] ?? '');

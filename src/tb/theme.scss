@@ -1635,6 +1635,14 @@ $breakpoint-mobile: 1024px;
 			> :last-child {
 				margin-bottom: 0;
 			}
+
+			.tb-mention {
+				padding: 0 3px;
+				border-radius: var(--border-radius);
+				font-weight: 600;
+				background-color: var(--color-primary-element-light);
+				color: var(--color-primary-element-light-text);
+			}
 		}
 
 		&__more {

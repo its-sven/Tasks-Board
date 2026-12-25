@@ -55,9 +55,9 @@ async function waitForSave(task) {
 /**
  * Asks the server to send a notification. The server checks the stored task.
  *
- * @param {string} type assigned, completed or comment
+ * @param {string} type assigned, completed, comment or mention
  * @param {object} task The task
- * @param {object} extra More fields: { commentId } for a comment, { persons } who are newly assigned
+ * @param {object} extra More fields: { commentId } for a comment, { persons } who are newly assigned or mentioned
  * @return {Promise<object|null>} The answer ({ sent, reason })
  */
 export async function requestNotification(type, task, extra = {}) {

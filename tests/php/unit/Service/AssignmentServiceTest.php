@@ -42,7 +42,7 @@ class AssignmentServiceTest extends TestCase {
 			. "COMMENT;X-TASKS-BOARD-ID=c1;X-TASKS-BOARD-AUTHOR=anna:Waiting for\\, the offer\r\n"
 			. "COMMENT:Written in another app\r\n"
 			. "END:VTODO\r\nEND:VCALENDAR\r\n")->VTODO;
-		$this->assertSame(['author' => 'anna', 'text' => 'Waiting for, the offer'], AssignmentService::findComment($vtodo, 'c1'));
+		$this->assertSame(['author' => 'anna', 'text' => 'Waiting for, the offer', 'mentions' => []], AssignmentService::findComment($vtodo, 'c1'));
 		$this->assertNull(AssignmentService::findComment($vtodo, 'c2'));
 		$this->assertNull(AssignmentService::findComment($vtodo, ''));
 	}
@@ -90,6 +90,64 @@ class AssignmentServiceTest extends TestCase {
 		$this->assertSame('…', mb_substr($excerpt, -1));
 	}
 
+	public function testMentionsOfAComment(): void {
+		$vtodo = Reader::read(implode("\r\n", [
+			'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Test//EN', 'BEGIN:VTODO', 'UID:t1',
+			'COMMENT;X-TASKS-BOARD-ID=c1;X-TASKS-BOARD-AUTHOR=olaf;X-TASKS-BOARD-MENTIONS=max%20m%3B=Max%20M anna=Anna gone=Gone broken:Hi @Max M and @Anna',
+			'COMMENT;X-TASKS-BOARD-ID=c2;X-TASKS-BOARD-AUTHOR=olaf:mail anna@example.com',
+			'END:VTODO', 'END:VCALENDAR', '',
+		]))->VTODO;
+		// Only persons whose name is still in the text, with any user id
+		$this->assertSame(['max m;', 'anna'], AssignmentService::findComment($vtodo, 'c1')['mentions']);
+		$this->assertSame([], AssignmentService::findComment($vtodo, 'c2')['mentions']);
+	}
+
+	public function testMentionedPersonsGetOneNotification(): void {
+		// max is assigned and mentioned: only the mention, anna is told without being assigned
+		$log = $this->comment(['max', 'anna']);
+		$this->assertSame(['mention:max', 'mention:anna'], $log['sent']);
+		// Who is assigned and not mentioned still hears of the comment
+		$this->assertSame(['mention:anna', 'comment:max'], $this->comment(['anna'])['sent']);
+	}
+
+	public function testNoMentionForOneselfOrWithoutAccess(): void {
+		$this->assertSame(['comment:max'], $this->comment(['olaf', 'stranger'])['sent']);
+	}
+
+	public function testMentionSettings(): void {
+		// Own setting: independent of the one for comments
+		$this->assertSame(['mention:max'], $this->comment(['max'], ['max:notifyComment'])['sent']);
+		// Mentions turned off: the comment notification as before, for others nothing
+		$this->assertSame(['comment:max'], $this->comment(['max', 'anna'], ['max:notifyMention', 'anna:notifyMention'])['sent']);
+	}
+
+	public function testAChangedCommentTellsOnlyTheNewlyMentioned(): void {
+		$log = $this->comment(['max', 'anna'], [], 'mention', ['anna', 'olaf', 'stranger', 'emil']);
+		$this->assertSame(['mention:anna'], $log['sent']);
+		// An earlier notification about this comment is replaced
+		$this->assertSame(['anna'], $log['removed']);
+		$this->assertSame([], $this->comment(['max'], [], 'mention', null)['sent']);
+		// Only for comments the person wrote
+		$this->assertSame([], $this->comment(['anna'], [], 'mention', ['anna'], 'max')['sent']);
+	}
+
+	/**
+	 * Calls notify() for a comment of olaf in a task assigned to max
+	 *
+	 * @param string[] $mentioned Who the comment mentions
+	 * @param string[] $off Settings that are turned off ("uid:pref")
+	 * @return array{sent: string[], removed: string[]} "subject:uid" and user ids
+	 */
+	private function comment(array $mentioned, array $off = [], string $type = 'comment', ?array $persons = null, string $actorId = 'olaf'): array {
+		$names = implode(' ', array_map(fn (string $uid): string => "$uid=$uid", $mentioned));
+		$text = implode(' ', array_map(fn (string $uid): string => "@$uid", $mentioned));
+		$vtodo = Reader::read("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VTODO\r\nUID:t1\r\n"
+			. "ATTENDEE;X-NC-USERID=max;X-TASKS-BOARD-ASSIGNED-BY=olaf:urn:x-nextcloud:user:max\r\n"
+			. "COMMENT;X-TASKS-BOARD-ID=c1;X-TASKS-BOARD-AUTHOR=olaf;X-TASKS-BOARD-MENTIONS=$names:$text\r\n"
+			. "END:VTODO\r\nEND:VCALENDAR\r\n")->VTODO;
+		return $this->call($vtodo, $actorId, $type, $persons, $off, 'c1');
+	}
+
 	/**
 	 * Calls notify() for a stored task
 	 *
@@ -107,12 +165,22 @@ class AssignmentServiceTest extends TestCase {
 		$vtodo = Reader::read("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VTODO\r\nUID:t1\r\nSTATUS:"
 			. ($type === 'completed' ? 'COMPLETED' : 'NEEDS-ACTION') . "\r\n" . $attendees . "END:VTODO\r\nEND:VCALENDAR\r\n")->VTODO;
 
+		$log = $this->call($vtodo, $actorId, $type, $persons, $off);
+		return $log;
+	}
+
+	private function call(object $vtodo, string $actorId, string $type, ?array $persons, array $off, string $commentId = ''): array {
 		$log = ['sent' => [], 'removed' => []];
+		$subjects = new \SplObjectStorage();
 		$users = new \SplObjectStorage();
 		$manager = $this->createMock(IManager::class);
-		$manager->method('createNotification')->willReturnCallback(function () use ($users) {
+		$manager->method('createNotification')->willReturnCallback(function () use ($users, $subjects) {
 			$notification = $this->createMock(INotification::class);
-			foreach (['setApp', 'setDateTime', 'setObject', 'setSubject'] as $method) {
+			$notification->method('setSubject')->willReturnCallback(function (string $subject) use ($notification, $subjects) {
+				$subjects[$notification] = $subject;
+				return $notification;
+			});
+			foreach (['setApp', 'setDateTime', 'setObject'] as $method) {
 				$notification->method($method)->willReturnSelf();
 			}
 			$notification->method('setUser')->willReturnCallback(function (string $uid) use ($notification, $users) {
@@ -121,8 +189,8 @@ class AssignmentServiceTest extends TestCase {
 			});
 			return $notification;
 		});
-		$manager->method('notify')->willReturnCallback(function ($notification) use (&$log, $users): void {
-			$log['sent'][] = $users[$notification];
+		$manager->method('notify')->willReturnCallback(function ($notification) use (&$log, $users, $subjects, $commentId): void {
+			$log['sent'][] = ($commentId === '' ? '' : $subjects[$notification] . ':') . $users[$notification];
 		});
 		$manager->method('markProcessed')->willReturnCallback(function ($notification) use (&$log, $users): void {
 			$log['removed'][] = isset($users[$notification]) ? $users[$notification] : '*';
@@ -143,7 +211,7 @@ class AssignmentServiceTest extends TestCase {
 		$service->method('getMemberIds')->willReturn(['olaf', 'max', 'anna', 'emma']);
 		$service->method('isMember')->willReturnCallback(fn (array $calendar, string $uid): bool => $uid !== 'stranger');
 		$service->method('wantsNotification')->willReturnCallback(fn (string $uid, string $pref): bool => $uid !== 'emma' && !in_array("$uid:$pref", $off, true));
-		$service->notify($actorId, $type, 'work', 't1.ics', '', $persons);
+		$service->notify($actorId, $type, 'work', 't1.ics', $commentId, $persons);
 		return $log;
 	}
 
