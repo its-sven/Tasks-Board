@@ -1,4 +1,4 @@
-## Unreleased
+## 1.9.0 - 2026-12-25
 
 ### Added
 - @-mentions in comments: type @ and pick a person with access to the list (mouse, touch or arrow keys and Enter). The name is highlighted, and the person gets a notification with a link to the task, also without being assigned. Who already hears of the comment gets the mention only. Editing a comment notifies only newly mentioned persons. New notification setting "When someone mentions me in a comment" (on by default). Other apps show the comment as plain text
