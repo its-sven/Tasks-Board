@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Added
+- Updated translations from the original Tasks app
 - French translation of the texts added by Tasks Board: app, collections and notifications
 - Assign a task to several persons: in the sidebar, the table and for selected tasks. The task shows under "Assigned to me" and in the filter for each of them, new subtasks take over all of them, and completing it completes it for everyone. Adding or removing a person leaves the others as they are
 - Notifications with several persons: each new person hears of the assignment, everyone hears of comments, follow-ups and due dates, and whoever assigned or shares the task hears once when it is completed
