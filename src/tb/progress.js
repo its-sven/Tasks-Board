@@ -22,6 +22,7 @@ export const DEFAULT_PREFS = Object.freeze({
 	// Notifications (sent by the server, see AssignmentService.php)
 	notifyAssigned: true,
 	notifyCompleted: true,
+	notifyCompletedShared: true,
 	notifyFollowUp: true,
 	notifyDue: true,
 	// A click on a task in the Calendar app opens it here (see src/calendar.js)

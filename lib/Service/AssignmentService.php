@@ -264,7 +264,7 @@ class AssignmentService {
 	 * Whether a user wants a kind of notification (Tasks Board preferences, default: yes)
 	 *
 	 * @param string $userId The user
-	 * @param string $pref notifyAssigned or notifyCompleted
+	 * @param string $pref notifyAssigned, notifyCompleted or notifyCompletedShared
 	 * @return bool
 	 */
 	public function wantsNotification(string $userId, string $pref): bool {
@@ -471,11 +471,13 @@ class AssignmentService {
 		$reason = 'self';
 		$sent = 0;
 		foreach ($recipients as $recipient) {
+			// Told only because they share the task, not because they assigned it
+			$shared = $type === 'completed' && !in_array($recipient, array_column($assignees, 'assignedBy'), true);
 			if (!$this->isMember($calendar, $recipient)) {
 				$reason = 'no access';
 				continue;
 			}
-			if (!$this->wantsNotification($recipient, $pref)) {
+			if (!$this->wantsNotification($recipient, $shared ? 'notifyCompletedShared' : $pref)) {
 				$reason = 'preference';
 				continue;
 			}
@@ -484,9 +486,7 @@ class AssignmentService {
 				->setUser($recipient)
 				->setDateTime(new \DateTime())
 				->setObject('task', $objectId)
-				->setSubject($type, $params + ($type === 'completed'
-					? ['shared' => !in_array($recipient, array_column($assignees, 'assignedBy'), true)]
-					: []));
+				->setSubject($type, $params + ($type === 'completed' ? ['shared' => $shared] : []));
 			$this->notificationManager->notify($notification);
 			$sent++;
 		}
