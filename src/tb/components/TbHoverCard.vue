@@ -106,6 +106,22 @@ off in the settings.
 				<div v-if="waitingTagShown" class="tb-hover__meta">
 					{{ tbt('Waiting tag: {tag}', { tag: waitingTagShown }) }}
 				</div>
+				<div v-if="waitsFor.length" class="tb-hover__group">
+					<div class="tb-hover__group-title">
+						{{ tbt('Waits for') }}
+					</div>
+					<div v-for="other in waitsFor" :key="other.key" class="tb-hover__text">
+						{{ other.summary }}
+					</div>
+				</div>
+				<div v-if="comments.length" class="tb-hover__group">
+					<div class="tb-hover__group-title">
+						{{ tbt('Latest comment') }}
+					</div>
+					<div class="tb-hover__text tb-hover__text--wrap">
+						{{ commentLine(comments[0].text, 200) }}
+					</div>
+				</div>
 			</div>
 
 			<!-- Dates -->
@@ -167,7 +183,7 @@ import { tbt } from '../l10n.js'
 import { peopleLabel } from '../assignee.js'
 import { renderReadOnly } from '../markdown.js'
 import { nowMixin } from '../now.js'
-import { followUpDate, followUpState, hasWaitingTag, isFollowUpAlarm, waitingTag } from '../waiting.js'
+import { followUpDate, followUpState, followUpTime, hasWaitingTag, isFollowUpAlarm, waitingTag } from '../waiting.js'
 
 import { getCanonicalLocale } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
@@ -190,6 +206,18 @@ const HEADINGS = {
 	assignee: 'Assigned to',
 	progress: 'Progress',
 	alarms: 'Reminders',
+}
+
+/**
+ * @param {Element} element The focused element
+ * @return {boolean} Whether the focus is shown, i.e. it came from the keyboard
+ */
+function focusVisible(element) {
+	try {
+		return element.matches(':focus-visible')
+	} catch {
+		return true
+	}
 }
 
 export default {
@@ -275,11 +303,17 @@ export default {
 			if (this.followUp === 'noDate') {
 				return tbt('Waiting without follow-up date')
 			}
-			const date = shortDate(followUpDate(this.task, this.now))
+			// The time of the reminder; a follow-up by the old rule (start date) has none
+			const time = followUpTime(this.task)
+			const date = shortDate(followUpDate(this.task, this.now)) + (time ? ', ' + time.format('LT') : '')
 			return this.followUp === 'reached' ? tbt('Follow-up reached {date}', { date }) : tbt('Follow-up {date}', { date })
 		},
 		followUpRelative() {
 			return this.followUp === 'pending' || this.followUp === 'reached' ? this.relative(daysFromToday(followUpDate(this.task, this.now), this.now)) : ''
+		},
+		/** Open tasks this one waits for (dependencies) */
+		waitsFor() {
+			return dependencyLines(this.task, this.$store.getters).before.map(line => line.task).filter(other => !other.closed)
 		},
 		waitingTagShown() {
 			return hasWaitingTag(this.task) ? waitingTag() : ''
@@ -458,12 +492,20 @@ export default {
 				return
 			}
 			const found = this.targetOf(event.target)
-			if (found && found.anchor === event.target) {
-				this.scheduleShow(found, 0)
+			if (!found) {
+				return
 			}
+			// A symbol that is a button itself sits inside its anchor: only for the keyboard,
+			// a click opens its menu
+			const inner = found.anchor !== event.target
+			if (inner && !(found.anchor.hasAttribute('data-tb-preview-inner') && focusVisible(event.target))) {
+				return
+			}
+			this.scheduleShow({ ...found, focused: event.target }, 0)
 		},
 		onFocusOut(event) {
-			if (event.target === this.anchor && !this.inCard(event.relatedTarget)) {
+			const stays = event.relatedTarget instanceof Node && this.anchor?.contains(event.relatedTarget)
+			if (this.anchor?.contains(event.target) && !stays && !this.inCard(event.relatedTarget)) {
 				this.scheduleHide()
 			}
 		},
@@ -480,6 +522,9 @@ export default {
 		},
 		onKeyDown(event) {
 			if (event.key === 'Escape' && this.kind) {
+				this.hide()
+			} else if ((event.key === 'Enter' || event.key === ' ') && this.anchor?.hasAttribute('data-tb-preview-inner')) {
+				// The badge opens its menu
 				this.hide()
 			}
 		},
@@ -501,7 +546,7 @@ export default {
 			clearTimeout(this.hideTimer)
 			this.hideTimer = null
 		},
-		async show({ anchor, kind, key }) {
+		async show({ anchor, kind, key, focused }) {
 			this.pending = null
 			if (!anchor.isConnected) {
 				return
@@ -509,6 +554,8 @@ export default {
 			this.cancelHide()
 			this.unlinkAnchor()
 			this.anchor = anchor
+			// What a screen reader is on: the button inside the anchor, if it has the focus
+			this.described = focused || anchor
 			this.kind = kind
 			this.taskKey = key
 			this.position = null
@@ -516,7 +563,7 @@ export default {
 			if (!this.$refs.card || this.anchor !== anchor) {
 				return
 			}
-			anchor.setAttribute('aria-describedby', this.cardId)
+			this.described.setAttribute('aria-describedby', this.cardId)
 			this.place()
 			// The completed subtasks are loaded when a task is opened; the preview shows them too
 			if (kind === 'subtasks' && this.task) {
@@ -535,9 +582,10 @@ export default {
 			this.position = previewPosition(this.anchor.getBoundingClientRect(), { width: card.offsetWidth, height: card.offsetHeight }, { width: window.innerWidth, height: window.innerHeight })
 		},
 		unlinkAnchor() {
-			if (this.anchor?.getAttribute('aria-describedby') === this.cardId) {
-				this.anchor.removeAttribute('aria-describedby')
+			if (this.described?.getAttribute('aria-describedby') === this.cardId) {
+				this.described.removeAttribute('aria-describedby')
 			}
+			this.described = null
 		},
 		hide() {
 			this.cancelShow()

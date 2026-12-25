@@ -8,38 +8,47 @@ Badge for a waiting task whose follow-up is due (list rows).
 Opens a small menu: stop waiting or set a new follow-up date.
 -->
 <template>
-	<NcActions v-if="state"
-		class="tb-followup"
-		:class="{ 'tb-followup--due': due }"
-		variant="tertiary"
-		:menu-name="label"
-		:aria-label="title"
-		:title="title"
-		:disabled="readOnly">
-		<template #icon>
-			<BellAlertOutline v-if="due" :size="16" />
-			<TimerSandEmpty v-else :size="16" />
-		</template>
-		<NcActionButton :close-after-click="true" @click="stop">
+	<!-- The wrapper carries the preview (TbHoverCard); a disabled button cannot take the focus, the wrapper does then -->
+	<span v-if="state"
+		class="tb-followup-preview"
+		data-tb-preview="followUp"
+		data-tb-preview-inner
+		:tabindex="readOnly && tbHoverOn ? 0 : null"
+		:aria-label="readOnly && tbHoverOn ? title : null"
+		:role="readOnly && tbHoverOn ? 'group' : null">
+		<NcActions class="tb-followup"
+			:class="{ 'tb-followup--due': due }"
+			variant="tertiary"
+			:menu-name="label"
+			:aria-label="title"
+			:title="tbHoverOn ? null : title"
+			:disabled="readOnly">
 			<template #icon>
-				<CheckIcon :size="20" />
+				<BellAlertOutline v-if="due" :size="16" />
+				<TimerSandEmpty v-else :size="16" />
 			</template>
-			{{ tbt('Stop waiting') }}
-		</NcActionButton>
-		<NcActionButton v-for="option in snoozeOptions"
-			:key="option.days"
-			:close-after-click="true"
-			@click="snooze(option.days)">
-			<template #icon>
-				<CalendarClock :size="20" />
-			</template>
-			{{ option.label }}
-		</NcActionButton>
-	</NcActions>
+			<NcActionButton :close-after-click="true" @click="stop">
+				<template #icon>
+					<CheckIcon :size="20" />
+				</template>
+				{{ tbt('Stop waiting') }}
+			</NcActionButton>
+			<NcActionButton v-for="option in snoozeOptions"
+				:key="option.days"
+				:close-after-click="true"
+				@click="snooze(option.days)">
+				<template #icon>
+					<CalendarClock :size="20" />
+				</template>
+				{{ option.label }}
+			</NcActionButton>
+		</NcActions>
+	</span>
 </template>
 
 <script>
 import { shortDate } from '../dates.js'
+import { hoverTitleMixin } from '../hover.js'
 import { tbt } from '../l10n.js'
 import { nowMixin } from '../now.js'
 import { isTaskReadOnly } from '../store/board.js'
@@ -64,7 +73,7 @@ export default {
 		NcActions,
 		TimerSandEmpty,
 	},
-	mixins: [nowMixin],
+	mixins: [nowMixin, hoverTitleMixin],
 	props: {
 		task: {
 			type: Object,
@@ -135,6 +144,16 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.tb-followup-preview {
+	display: inline-flex;
+	flex-shrink: 0;
+	border-radius: 6px;
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-element);
+	}
+}
+
 .tb-followup {
 	flex-shrink: 0;
 
