@@ -115,6 +115,10 @@ export const SHORTCUTS = [
 	{ keys: ['X'], label: 'Select the task' },
 	{ keys: ['F2'], label: 'Rename the task' },
 	{ keys: ['Esc'], label: 'Clear the selection' },
+	{ keys: ['Shift+←', 'Shift+→'], label: 'Timeline: move the bar by a day' },
+	{ keys: ['S', 'Shift+S'], label: 'Timeline: start one day later or earlier' },
+	{ keys: ['E', 'Shift+E'], label: 'Timeline: end one day later or earlier' },
+	{ keys: ['←', '→'], label: 'Timeline: hide or show subtasks' },
 	{ keys: ['B'], label: 'Switch between list, board, table and timeline' },
 	{ keys: ['?'], label: 'Show the keyboard shortcuts' },
 ]

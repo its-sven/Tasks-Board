@@ -142,12 +142,12 @@ export function hasFollowUpAlarm(task) {
 }
 
 /**
- * The day of the follow-up reminder
+ * The time of the follow-up reminder
  *
  * @param {object} task The task
- * @return {moment|null} Start of that day (local time), null without a reminder
+ * @return {moment|null} Day and time (local), null without a reminder
  */
-function followUpAlarmDate(task) {
+export function followUpTime(task) {
 	// task.alarms is reactive, the components inside are read without the proxy
 	// (ICAL.js compares time zones by identity)
 	for (const alarm of task.alarms || []) {
@@ -158,7 +158,7 @@ function followUpAlarmDate(task) {
 		if (trigger && typeof trigger.toJSDate === 'function') {
 			const date = moment(trigger.toJSDate())
 			if (date.isValid()) {
-				return date.startOf('day')
+				return date
 			}
 		}
 	}
@@ -174,9 +174,9 @@ function followUpAlarmDate(task) {
  * @return {moment|null} Start of that day, null without a date
  */
 export function followUpDate(task, now = moment()) {
-	const alarmDate = followUpAlarmDate(task)
+	const alarmDate = followUpTime(task)
 	if (alarmDate) {
-		return alarmDate
+		return alarmDate.startOf('day')
 	}
 	if (task.startMoment.isValid() && (hasWaitingTag(task) || waitsForStart(task, now))) {
 		return task.startMoment.clone().startOf('day')

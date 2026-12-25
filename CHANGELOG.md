@@ -3,6 +3,8 @@
 ### Added
 - @-mentions in comments: type @ and pick a person with access to the list (mouse, touch or arrow keys and Enter). The name is highlighted, and the person gets a notification with a link to the task, also without being assigned. Who already hears of the comment gets the mention only. Editing a comment notifies only newly mentioned persons. New notification setting "When someone mentions me in a comment" (on by default). Other apps show the comment as plain text
 - Updated translations from the original Tasks app
+- Timeline with the keyboard: Tab reaches the rows once, the arrow keys move between them and Enter opens the task. Shift+← and Shift+→ move a bar by a day, S and E change its start and end (with Shift to the earlier day); several presses are saved together, Escape discards them before that. Screen readers hear title, days and changes, and "?" lists the keys
+- Preview on the follow-up badge in the list: rest the pointer on it or reach it with the keyboard to see the date and time of the follow-up, the tasks it waits for and the newest comment. Escape closes it; touch devices stay as they are
 - French translation of the texts added by Tasks Board: app, collections and notifications
 - Assign a task to several persons: in the sidebar, the table and for selected tasks. The task shows under "Assigned to me" and in the filter for each of them, new subtasks take over all of them, and completing it completes it for everyone. Adding or removing a person leaves the others as they are
 - Notifications with several persons: each new person hears of the assignment, everyone hears of comments, follow-ups and due dates, and whoever assigned or shares the task hears once when it is completed
