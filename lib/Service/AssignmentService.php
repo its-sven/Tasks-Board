@@ -264,7 +264,7 @@ class AssignmentService {
 	 * Whether a user wants a kind of notification (Tasks Board preferences, default: yes)
 	 *
 	 * @param string $userId The user
-	 * @param string $pref notifyAssigned, notifyCompleted or notifyCompletedShared
+	 * @param string $pref notifyAssigned, notifyCompleted, notifyCompletedShared, notifyComment or notifyMention
 	 * @return bool
 	 */
 	public function wantsNotification(string $userId, string $pref): bool {
@@ -288,7 +288,7 @@ class AssignmentService {
 	 *
 	 * @param Component $vtodo The task
 	 * @param string $commentId The id of the comment
-	 * @return array{author: string, text: string}|null
+	 * @return array{author: string, text: string, mentions: string[]}|null
 	 */
 	public static function findComment(Component $vtodo, string $commentId): ?array {
 		if ($commentId === '') {
@@ -299,6 +299,7 @@ class AssignmentService {
 				return [
 					'author' => isset($comment['X-TASKS-BOARD-AUTHOR']) ? (string)$comment['X-TASKS-BOARD-AUTHOR'] : '',
 					'text' => (string)$comment->getValue(),
+					'mentions' => Mentions::read($comment),
 				];
 			}
 		}
@@ -380,18 +381,20 @@ class AssignmentService {
 	 * - assigned:  the new assignees get a notification (unless they assigned themselves)
 	 * - completed: whoever assigned or shares the task gets a notification when someone else completed it
 	 * - comment:   the assigned persons and whoever assigned the task hear of a new comment
-	 *              (the comment must be in the stored task, written by the actor)
+	 *              (the comment must be in the stored task, written by the actor). Who is mentioned
+	 *              in it gets the mention notification instead, also without being assigned.
+	 * - mention:   a changed comment: the persons who are newly mentioned in it
 	 *
 	 * @param string $actorId The user who made the change
-	 * @param string $type assigned, completed or comment
+	 * @param string $type assigned, completed, comment or mention
 	 * @param string $calendarId List id as in the app URL (of the actor)
 	 * @param string $objectUri File name of the task
-	 * @param string $commentId The new comment (type comment)
-	 * @param string[]|null $persons Who is newly assigned (type assigned, null: unknown)
+	 * @param string $commentId The new or changed comment (types comment and mention)
+	 * @param string[]|null $persons Who is newly assigned or mentioned (types assigned and mention)
 	 * @return array{sent: bool, reason: string}
 	 */
 	public function notify(string $actorId, string $type, string $calendarId, string $objectUri, string $commentId = '', ?array $persons = null): array {
-		if (!in_array($type, ['assigned', 'completed', 'comment'], true)) {
+		if (!in_array($type, ['assigned', 'completed', 'comment', 'mention'], true)) {
 			return ['sent' => false, 'reason' => 'type'];
 		}
 		$calendar = $this->resolveCalendar($actorId, $calendarId);
@@ -415,27 +418,44 @@ class AssignmentService {
 			'objectUri' => $objectUri,
 		];
 
-		if ($type === 'comment') {
+		if ($type === 'comment' || $type === 'mention') {
 			$comment = self::findComment($vtodo, $commentId);
 			if ($comment === null || $comment['author'] !== $actorId) {
 				return ['sent' => false, 'reason' => 'comment'];
 			}
-			$sent = 0;
-			foreach (self::commentRecipients($assignees, $actorId) as $recipient) {
-				if (!$this->isMember($calendar, $recipient) || !$this->wantsNotification($recipient, 'notifyComment')) {
-					continue;
+			$mentioned = $type === 'mention' ? array_intersect($comment['mentions'], $persons ?? []) : $comment['mentions'];
+			$subjects = [];
+			foreach ($mentioned as $uid) {
+				if ($uid !== $actorId && $this->isMember($calendar, $uid) && $this->wantsNotification($uid, 'notifyMention')) {
+					$subjects[$uid] = 'mention';
 				}
+			}
+			if ($type === 'comment') {
+				// Without the mention notification the comment notification, as without a mention
+				foreach (self::commentRecipients($assignees, $actorId) as $uid) {
+					if (!isset($subjects[$uid]) && $this->isMember($calendar, $uid) && $this->wantsNotification($uid, 'notifyComment')) {
+						$subjects[$uid] = 'comment';
+					}
+				}
+			}
+			$excerpt = self::commentExcerpt($comment['text']);
+			// The object id has at most 64 characters
+			$commentObject = md5($objectId . '/' . $commentId);
+			foreach ($subjects as $recipient => $subject) {
 				$notification = $this->notificationManager->createNotification();
 				$notification->setApp(Application::APP_ID)
-					->setUser($recipient)
-					->setDateTime(new \DateTime())
-					// The object id has at most 64 characters
-					->setObject('comment', md5($objectId . '/' . $commentId))
-					->setSubject('comment', $params + ['excerpt' => self::commentExcerpt($comment['text'])]);
+					// A numeric user id is an integer as array key
+					->setUser((string)$recipient)
+					->setObject('comment', $commentObject);
+				if ($type === 'mention') {
+					// Replaces what this person already got about the comment
+					$this->notificationManager->markProcessed($notification);
+				}
+				$notification->setDateTime(new \DateTime())
+					->setSubject($subject, $params + ['excerpt' => $excerpt]);
 				$this->notificationManager->notify($notification);
-				$sent++;
 			}
-			return ['sent' => $sent > 0, 'reason' => $sent > 0 ? '' : 'nobody'];
+			return ['sent' => $subjects !== [], 'reason' => $subjects !== [] ? '' : 'nobody'];
 		}
 
 		if ($type === 'assigned') {

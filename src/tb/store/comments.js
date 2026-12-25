@@ -87,20 +87,22 @@ async function saveChange(context, task, change) {
 
 const actions = {
 	/**
-	 * Adds a comment and notifies the assigned person and whoever assigned the task
+	 * Adds a comment and notifies the assigned person, whoever assigned the task and
+	 * the mentioned persons (the server reads them from the stored comment)
 	 *
 	 * @param {object} context The store context
 	 * @param {object} data Destructuring object
 	 * @param {object} data.task The task
 	 * @param {string} data.text The text
+	 * @param {Array<{uid: string, label: string}>} [data.mentions] Who was chosen with "@"
 	 * @return {Promise<object|null>} The comment, null for an empty text
 	 */
-	async tbAddComment(context, { task, text }) {
+	async tbAddComment(context, { task, text, mentions = [] }) {
 		const user = getCurrentUser()
 		const id = commentId()
 		let added = null
 		const saved = await saveChange(context, task, vtodo => {
-			added = addComment(vtodo, { text, author: user?.uid || '', authorName: user?.displayName || user?.uid || '', id })
+			added = addComment(vtodo, { text, author: user?.uid || '', authorName: user?.displayName || user?.uid || '', id, mentions })
 			return added !== null
 		})
 		if (added) {
@@ -110,17 +112,28 @@ const actions = {
 	},
 
 	/**
-	 * Changes the text of a comment
+	 * Changes the text of a comment and notifies the persons who are newly mentioned
 	 *
 	 * @param {object} context The store context
 	 * @param {object} data Destructuring object
 	 * @param {object} data.task The task
 	 * @param {string} data.id The id of the comment
 	 * @param {string} data.text The new text
+	 * @param {Array<{uid: string, label: string}>} [data.mentions] Who was chosen with "@" (default: as stored)
 	 * @return {Promise}
 	 */
-	async tbEditComment(context, { task, id, text }) {
-		await saveChange(context, task, vtodo => editComment(vtodo, id, text))
+	async tbEditComment(context, { task, id, text, mentions = null }) {
+		const mentioned = vtodo => readComments(vtodo).find(comment => comment.id === id)?.mentions?.map(mention => mention.uid) || []
+		let added = []
+		const saved = await saveChange(context, task, vtodo => {
+			const before = mentioned(vtodo)
+			const changed = editComment(vtodo, id, text, new Date(), mentions)
+			added = changed ? mentioned(vtodo).filter(uid => !before.includes(uid) && uid !== getCurrentUser()?.uid) : []
+			return changed
+		})
+		if (added.length) {
+			requestNotification('mention', saved, { commentId: id, persons: added })
+		}
 	},
 
 	/**

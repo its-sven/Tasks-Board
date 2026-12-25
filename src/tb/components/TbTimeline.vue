@@ -71,7 +71,13 @@ On phones the timeline is only shown, not changed.
 				</div>
 
 				<!-- Body: weekends and today line behind the rows -->
-				<div ref="body" class="tb-timeline__body">
+				<!-- One tab stop; the keys go to the rows, also with a screen reader (timelineKeys.js) -->
+				<div ref="body"
+					class="tb-timeline__body"
+					role="application"
+					:aria-label="tbt('Timeline')"
+					aria-describedby="tb-timeline-keys"
+					@pointerdown.capture="flushKeys">
 					<div class="tb-timeline__backdrop" :style="{ left: leftWidth + 'px', width: timelineWidth + 'px' }" aria-hidden="true">
 						<span v-for="tick in weekendTicks"
 							:key="tick.key"
@@ -139,10 +145,17 @@ On phones the timeline is only shown, not changed.
 						<!-- Group (list or person) -->
 						<div v-if="row.group"
 							class="tb-timeline__group"
-							:data-group-key="row.key">
+							:data-group-key="row.key"
+							:data-tb-row="row.key"
+							:tabindex="row.key === tabKey ? 0 : -1"
+							role="group"
+							:aria-label="rowLabel(row)"
+							@focus="onRowFocus(row, $event)"
+							@keydown="onRowKey(row, $event)">
 							<div class="tb-timeline__label">
 								<button type="button"
 									class="tb-timeline__expand no-nav"
+									tabindex="-1"
 									:class="{ 'tb-timeline__expand--open': row.expanded }"
 									:aria-expanded="row.expanded ? 'true' : 'false'"
 									:aria-label="row.expanded ? tbt('Hide tasks') : tbt('Show tasks')"
@@ -164,11 +177,19 @@ On phones the timeline is only shown, not changed.
 						<div v-else
 							class="tb-timeline__row"
 							:class="{ 'tb-timeline__row--active': row.task.uri === $route.params.taskId, 'tb-timeline__row--root': row.depth === 0 }"
-							:data-task-key="row.task.key">
+							:data-task-key="row.task.key"
+							:data-tb-row="row.key"
+							:tabindex="row.key === tabKey ? 0 : -1"
+							role="group"
+							:aria-label="rowLabel(row)"
+							:aria-current="row.task.uri === $route.params.taskId ? 'true' : null"
+							@focus="onRowFocus(row, $event)"
+							@keydown="onRowKey(row, $event)">
 							<div class="tb-timeline__label" :style="{ paddingInlineStart: (8 + row.depth * 18) + 'px' }">
 								<button v-if="row.hasChildren"
 									type="button"
 									class="tb-timeline__expand no-nav"
+									tabindex="-1"
 									:class="{ 'tb-timeline__expand--open': row.expanded }"
 									:disabled="filtering"
 									:aria-expanded="row.expanded ? 'true' : 'false'"
@@ -306,6 +327,10 @@ On phones the timeline is only shown, not changed.
 				{{ tbt('Remove the dependency') }}
 			</NcButton>
 		</div>
+		<span id="tb-timeline-keys" class="hidden-visually">
+			{{ tbt('Arrow keys move between the rows. Enter opens the task. Shift and left or right arrow move the bar by a day. S changes the start, E the end, with Shift to the earlier day. Escape discards a change that is not saved yet.') }}
+		</span>
+		<span class="hidden-visually" role="status" aria-live="polite">{{ announcement }}</span>
 		<!-- Legend: what the colours mean -->
 		<div v-if="rows.length && legend.length" class="tb-timeline__legend">
 			<span v-for="entry in legend" :key="entry.key" class="tb-timeline__legend-entry">
@@ -341,6 +366,9 @@ On phones the timeline is only shown, not changed.
 			<span v-if="showLinks && !touch && taskRows.some(row => row.linkable)" class="tb-timeline__legend-entry tb-timeline__legend-entry--hint">
 				<span class="tb-timeline__legend-dot" /> {{ tbt('Drag from the dot at the end of a bar to another bar to link them') }}
 			</span>
+			<span v-if="!touch" class="tb-timeline__legend-entry tb-timeline__legend-entry--hint">
+				{{ tbt('Keyboard: press ? for the keys') }}
+			</span>
 		</div>
 	</div>
 </template>
@@ -356,6 +384,7 @@ import { tbt } from '../l10n.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { statusLabel } from '../status.js'
 import { treeRows } from '../table.js'
+import { timelineKeysMixin } from '../timelineKeys.js'
 import { barGeometry, dayAt, DEFAULT_SCALE, dragDays, drawnDates, groupTimelineTasks, headerCells, joinSpans, linkedRows, linkPath, outsideParent, rowSpan, SCALES, timelineColumns, visibleRange } from '../timeline.js'
 import { scrollerHeightMixin, viewMixin } from '../view.js'
 import TbAvatar from './TbAvatar.vue'
@@ -395,7 +424,7 @@ export default {
 		TbAvatars,
 		TimerSandEmpty,
 	},
-	mixins: [viewMixin, scrollerHeightMixin(56)],
+	mixins: [viewMixin, scrollerHeightMixin(56), timelineKeysMixin],
 	data() {
 		return {
 			drag: null,
@@ -1199,6 +1228,7 @@ export default {
 			}
 		},
 		stopDrag() {
+			this.dropKeys()
 			window.removeEventListener('pointermove', this.onDragMove)
 			window.removeEventListener('pointerup', this.onDragEnd)
 			window.removeEventListener('pointermove', this.onDrawMove)
@@ -1215,6 +1245,11 @@ export default {
 			this.link = null
 			this.pendingOpen = null
 		},
+		/**
+		 * Saves what was dragged (or changed by keyboard)
+		 *
+		 * @return {Promise<boolean>} false if it could not be saved
+		 */
 		async onDragEnd() {
 			const drag = this.drag
 			this.stopDrag()
@@ -1232,9 +1267,11 @@ export default {
 			try {
 				const { pushed } = await this.$store.dispatch('tbShiftDates', { task: drag.task, days, edge: drag.edge, withSubtasks: drag.edge === 'move', pushSuccessors: true })
 				this.showPushed(pushed)
+				return true
 			} catch (error) {
 				console.error(error)
 				showError(tbt('The dates could not be changed.'))
+				return false
 			}
 		},
 	},
@@ -1969,6 +2006,26 @@ export default {
 		margin: 6px 2px;
 		color: var(--tb-viz-overdue);
 		font-size: 12px;
+	}
+}
+
+.tb-timeline__row,
+.tb-timeline__group {
+	// Kept below the sticky head when the keyboard scrolls to a row
+	scroll-margin-top: 64px;
+
+	&:focus-visible {
+		outline: none;
+
+		.tb-timeline__label {
+			outline: 2px solid var(--color-main-text);
+			outline-offset: -2px;
+		}
+
+		.tb-timeline__bar {
+			outline: 2px solid var(--color-main-text);
+			outline-offset: 2px;
+		}
 	}
 }
 </style>

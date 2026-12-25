@@ -11,11 +11,13 @@
  *   COMMENT;X-TASKS-BOARD-ID=…;X-TASKS-BOARD-AUTHOR=anna;
  *    X-TASKS-BOARD-AUTHOR-NAME=Anna;X-TASKS-BOARD-CREATED=20261207T101500Z:Text
  *
+ * Mentioned persons are listed in X-TASKS-BOARD-MENTIONS (see mentions.js).
  * Other apps show the text only. COMMENT properties of other apps (without
  * these parameters) are shown without author and time and cannot be changed.
  */
 
 import { plainLines } from './markdown.js'
+import { decodeMentions, encodeMentions, keptMentions } from './mentions.js'
 import moment from '@nextcloud/moment'
 import ICAL from 'ical.js'
 import { toRaw } from 'vue'
@@ -25,6 +27,7 @@ export const COMMENT_AUTHOR = 'x-tasks-board-author'
 export const COMMENT_AUTHOR_NAME = 'x-tasks-board-author-name'
 export const COMMENT_CREATED = 'x-tasks-board-created'
 export const COMMENT_EDITED = 'x-tasks-board-edited'
+export const COMMENT_MENTIONS = 'x-tasks-board-mentions'
 
 /** Most characters of a comment */
 export const COMMENT_MAX_LENGTH = 10000
@@ -83,7 +86,9 @@ export function readComments(vtodo) {
 	for (const property of toRaw(vtodo).getAllProperties('comment')) {
 		const text = String(property.getFirstValue() ?? '')
 		const id = property.getParameter(COMMENT_ID)
+		const mentions = id ? keptMentions(text, decodeMentions(property.getParameter(COMMENT_MENTIONS))) : []
 		comments.push({
+			...(mentions.length ? { mentions } : {}),
 			id: id ? String(id) : 'other-' + other++,
 			own: !!id,
 			author: id ? String(property.getParameter(COMMENT_AUTHOR) || '') || null : null,
@@ -132,6 +137,21 @@ function findProperty(vtodo, id) {
 }
 
 /**
+ * Keeps those mentions in the property that the text has
+ *
+ * @param {object} property The COMMENT property
+ * @param {Array<{uid: string, label: string}>} mentions Who was chosen
+ */
+function writeMentions(property, mentions) {
+	const kept = keptMentions(String(property.getFirstValue() ?? ''), mentions)
+	if (kept.length) {
+		property.setParameter(COMMENT_MENTIONS, encodeMentions(kept))
+	} else {
+		property.removeParameter(COMMENT_MENTIONS)
+	}
+}
+
+/**
  * Adds a comment
  *
  * @param {object} vtodo The VTODO (ICAL.js)
@@ -141,9 +161,10 @@ function findProperty(vtodo, id) {
  * @param {string} comment.authorName Display name of the author
  * @param {string} comment.id The id (default: a new one)
  * @param {Date|moment|string} comment.created The time (default: now)
+ * @param {Array<{uid: string, label: string}>} comment.mentions Who was chosen with "@"
  * @return {object|null} The comment as readComments() returns it, null for an empty text
  */
-export function addComment(vtodo, { text, author, authorName = '', id = commentId(), created = new Date() }) {
+export function addComment(vtodo, { text, author, authorName = '', id = commentId(), created = new Date(), mentions = [] }) {
 	const clean = cleanComment(text)
 	if (!clean) {
 		return null
@@ -160,6 +181,7 @@ export function addComment(vtodo, { text, author, authorName = '', id = commentI
 	}
 	property.setParameter(COMMENT_CREATED, writeStamp(created))
 	property.setValue(clean)
+	writeMentions(property, mentions)
 	toRaw(vtodo).addProperty(property)
 	return readComments(vtodo).find(comment => comment.id === id) || null
 }
@@ -171,9 +193,10 @@ export function addComment(vtodo, { text, author, authorName = '', id = commentI
  * @param {string} id The id
  * @param {string} text The new text (empty: nothing changes)
  * @param {Date|moment|string} edited The time of the change
+ * @param {Array<{uid: string, label: string}>} [mentions] Who was chosen with "@" (default: as stored)
  * @return {boolean} Whether the comment was changed
  */
-export function editComment(vtodo, id, text, edited = new Date()) {
+export function editComment(vtodo, id, text, edited = new Date(), mentions = null) {
 	const property = findProperty(vtodo, id)
 	const clean = cleanComment(text)
 	if (!property || !clean) {
@@ -182,7 +205,9 @@ export function editComment(vtodo, id, text, edited = new Date()) {
 	if (String(property.getFirstValue() ?? '') === clean) {
 		return false
 	}
+	const chosen = mentions || decodeMentions(property.getParameter(COMMENT_MENTIONS))
 	property.setValue(clean)
+	writeMentions(property, chosen)
 	property.setParameter(COMMENT_EDITED, writeStamp(edited))
 	return true
 }

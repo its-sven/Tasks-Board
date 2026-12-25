@@ -254,6 +254,7 @@ import {
 	summary,
 	weeklyHistory,
 	WORK_STATES,
+	workState,
 } from '../stats.js'
 import { tagOptions } from '../taglist.js'
 import TbDashBars from '../components/TbDashBars.vue'
@@ -354,8 +355,14 @@ export default {
 		tasks() {
 			return filterTasks(this.allTasks, this.filters)
 		},
+		// The work state of every task once, for all figures below
+		stateOf() {
+			const now = this.now
+			const states = new Map(this.tasks.map(task => [task, workState(task, now)]))
+			return task => states.get(task)
+		},
 		numbers() {
-			return summary(this.tasks, this.now)
+			return summary(this.tasks, this.now, this.stateOf)
 		},
 		stateLegend() {
 			return WORK_STATES.map(key => ({ key, label: this.stateLabel(key) }))
@@ -392,7 +399,7 @@ export default {
 				pickTitle,
 				active,
 				notPickable,
-				groups: breakdown(this.tasks, dimension, { now: this.now }).map(group => ({ ...group, label: label(dimension, group) })),
+				groups: breakdown(this.tasks, dimension, { now: this.now, stateOf: this.stateOf }).map(group => ({ ...group, label: label(dimension, group) })),
 			})
 			return [
 				make('person', tbt('Open tasks per person'), tbt('Person'), tbt('Show only this person'),
@@ -407,7 +414,7 @@ export default {
 			]
 		},
 		attentionLists() {
-			const lists = attention(this.tasks, this.now)
+			const lists = attention(this.tasks, this.now, this.stateOf)
 			const date = (value) => shortDate(value)
 			const person = (task) => peopleLabel(assigneesOf(task))
 			return [

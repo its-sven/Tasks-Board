@@ -48,6 +48,30 @@ class NotifierTest extends TestCase {
 		return $notification;
 	}
 
+	private function mention(): INotification {
+		$notification = $this->dueReminder();
+		$notification->setSubject('mention', [
+			'actor' => 'olaf',
+			'summary' => 'Order parts',
+			'owner' => 'olaf',
+			'calendarUri' => 'projects',
+			'calendarName' => 'Projects',
+			'objectUri' => 'task-1.ics',
+			'excerpt' => '@Anna please check',
+		]);
+		return $notification;
+	}
+
+	public function testAMentionNamesTheTaskAndLinksToItAsTheRecipientSeesIt(): void {
+		$prepared = $this->notifier(false)->prepare($this->mention(), 'en');
+		$this->assertSame('olaf mentioned you in a comment: Order parts', $prepared->getParsedSubject());
+		$this->assertSame("@Anna please check\nList: Projects", $prepared->getParsedMessage());
+		$this->assertTrue(str_ends_with($prepared->getLink(), '/calendars/projects_shared_by_olaf/tasks/task-1.ics'), $prepared->getLink());
+		$this->assertSame('olaf hat dich in einem Kommentar erwähnt: Order parts', $this->notifier(false)->prepare($this->mention(), 'de')->getParsedSubject());
+		// Where the link breaks the push, the task name carries it
+		$this->assertSame('', $this->notifier(true)->prepare($this->mention(), 'en')->getLink());
+	}
+
 	public function testOnlyNextcloud3406And3503BreakThePushWithALink(): void {
 		$this->assertTrue(Notifier::linkBreaksPush([34, 0, 6, 1]));
 		$this->assertTrue(Notifier::linkBreaksPush([35, 0, 3, 2]));
