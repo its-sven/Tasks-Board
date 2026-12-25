@@ -86,18 +86,21 @@ const mutations = {
  *
  * @param {string} from Key of the first task
  * @param {string} to Key of the last task
+ * @param {Element|null} clicked The row or card that was clicked
  * @return {string[]}
  */
-function visibleRange(from, to) {
-	const keys = [...document.querySelectorAll('.app-content [data-task-key]')]
-		.map(element => element.dataset.taskKey)
-		.filter((key, index, all) => all.indexOf(key) === index)
-	const a = keys.indexOf(from)
-	const b = keys.indexOf(to)
+function visibleRange(from, to, clicked = null) {
+	// Grouped by person a task can be shown twice: count from the card that was
+	// clicked to the nearest card of the anchor
+	const elements = [...document.querySelectorAll('.app-content [data-task-key]')]
+	const keys = elements.map(element => element.dataset.taskKey)
+	const own = elements.indexOf(clicked)
+	const b = own === -1 ? keys.indexOf(to) : own
+	const a = keys.reduce((best, key, index) => key === from && (best === -1 || Math.abs(index - b) < Math.abs(best - b)) ? index : best, -1)
 	if (a === -1 || b === -1) {
 		return [to]
 	}
-	return keys.slice(Math.min(a, b), Math.max(a, b) + 1)
+	return [...new Set(keys.slice(Math.min(a, b), Math.max(a, b) + 1))]
 }
 
 /**
@@ -120,7 +123,7 @@ export function handleSelectClick(store, task, $event) {
 	}
 	$event.preventDefault?.()
 	if (range && store.state.tbSelection.anchor) {
-		const keys = visibleRange(store.state.tbSelection.anchor, task.key)
+		const keys = visibleRange(store.state.tbSelection.anchor, task.key, $event.target?.closest?.('[data-task-key]'))
 		const current = additive ? store.getters.tbSelectedKeys : []
 		store.commit('setTbSelection', [...new Set([...current, ...keys])])
 		return true

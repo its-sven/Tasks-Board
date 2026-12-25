@@ -12,6 +12,7 @@
 - Notification setting to turn off "someone else completed a task that is also assigned to me" (on by default)
 
 ### Fixed
+- Selecting a range with Shift while grouped by person no longer selects tasks outside of the range
 - Reminders with several persons: removing the first person no longer makes the next one miss a reminder or get it a second time
 - Completing a subtask together with its main task also removes its old "assigned to you" notifications when nobody has to be told
 
