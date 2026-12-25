@@ -1,5 +1,8 @@
 ## 1.9.0 - 2026-12-25
 
+### Thanks
+- A big thank you to [@horizoncambodge](https://github.com/horizoncambodge), who built the assignment of tasks to several persons, from the first idea to the notifications and all views ([#6](https://github.com/its-sven/Tasks-Board/pull/6)), and translated Tasks Board into French ([#2](https://github.com/its-sven/Tasks-Board/pull/2), [#5](https://github.com/its-sven/Tasks-Board/pull/5)). The idea to tell the others when someone completes a shared task is theirs as well. Thank you for all the work you put into this release!
+
 ### Added
 - @-mentions in comments: type @ and pick a person with access to the list (mouse, touch or arrow keys and Enter). The name is highlighted, and the person gets a notification with a link to the task, also without being assigned. Who already hears of the comment gets the mention only. Editing a comment notifies only newly mentioned persons. New notification setting "When someone mentions me in a comment" (on by default). Other apps show the comment as plain text
 - Updated translations from the original Tasks app
