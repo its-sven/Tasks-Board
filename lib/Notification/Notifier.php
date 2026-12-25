@@ -24,6 +24,7 @@ class Notifier implements INotifier {
 			'name' => 'Tasks Board',
 			'assigned' => '{actor} hat dir eine Aufgabe zugewiesen: {task}',
 			'completed' => '{actor} hat eine Aufgabe erledigt, die du zugewiesen hast: {task}',
+			'completedShared' => '{actor} hat eine Aufgabe erledigt, die auch dir zugewiesen ist: {task}',
 			'followup' => 'Wiedervorlage fällig: {task}',
 			'due' => 'Heute fällig: {task}',
 			'comment' => '{actor} hat eine Aufgabe kommentiert: {task}',
@@ -33,6 +34,7 @@ class Notifier implements INotifier {
 			'name' => 'Tasks Board',
 			'assigned' => '{actor} vous a attribué une tâche : {task}',
 			'completed' => '{actor} a terminé une tâche que vous aviez attribuée : {task}',
+			'completedShared' => '{actor} a terminé une tâche que vous partagez : {task}',
 			'followup' => 'À relancer : {task}',
 			'due' => 'Échéance aujourd’hui : {task}',
 			'comment' => '{actor} a commenté une tâche : {task}',
@@ -42,6 +44,7 @@ class Notifier implements INotifier {
 			'name' => 'Tasks Board',
 			'assigned' => '{actor} assigned a task to you: {task}',
 			'completed' => '{actor} completed a task you assigned: {task}',
+			'completedShared' => '{actor} completed a task you share: {task}',
 			'followup' => 'Follow-up due: {task}',
 			'due' => 'Due today: {task}',
 			'comment' => '{actor} commented on a task: {task}',
@@ -119,7 +122,8 @@ class Notifier implements INotifier {
 				'name' => $actorName,
 			];
 		}
-		$text = $texts[$subject];
+		// Someone completed a task that several persons share
+		$text = $texts[$subject === 'completed' && !empty($params['shared']) ? 'completedShared' : $subject];
 		$notification->setRichSubject($text, $richParams);
 		$notification->setParsedSubject(str_replace(['{actor}', '{task}'], [$actorName, $richParams['task']['name']], $text));
 

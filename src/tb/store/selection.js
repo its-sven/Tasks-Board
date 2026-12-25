@@ -12,7 +12,7 @@
  */
 
 import { isTaskReadOnly } from './board.js'
-import { assigneeOf } from '../assignee.js'
+import { assigneesOf, isAssignedTo } from '../assignee.js'
 
 import moment from '@nextcloud/moment'
 import { isUnsaved } from '../unsaved.js'
@@ -156,7 +156,7 @@ const actions = {
 	 *
 	 * @param {object} context The store context
 	 * @param {object} data Destructuring object
-	 * @param {string} data.action complete, reopen, column, assign, addTag, removeTag, priority, due, move
+	 * @param {string} data.action complete, reopen, column, assign, unassign, addTag, removeTag, priority, due, move
 	 * @param {*} data.value The value for the action
 	 * @return {Promise<{changed: number, failed: number, total: number}>} Changed and failed tasks, of all writable ones
 	 */
@@ -193,8 +193,15 @@ const actions = {
 					changed++
 					break
 				case 'assign':
-					if ((assigneeOf(task)?.uid || null) !== (value?.uid || null)) {
-						await context.dispatch('setTbAssignee', { task, person: value })
+					// Without a person: remove everyone
+					if (value ? !isAssignedTo(task, value.uid) : assigneesOf(task).length) {
+						await context.dispatch('setTbAssignees', { task, people: value ? [...assigneesOf(task), value] : [] })
+						changed++
+					}
+					break
+				case 'unassign':
+					if (isAssignedTo(task, value.uid)) {
+						await context.dispatch('setTbAssignees', { task, people: assigneesOf(task).filter(person => person.uid !== value.uid) })
 						changed++
 					}
 					break

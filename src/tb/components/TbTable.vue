@@ -93,11 +93,11 @@ person and due date can be changed directly in the cell.
 								type="button"
 								class="tb-table__cell-button"
 								:disabled="isReadOnly(task)"
-								:aria-label="tbt('Assigned to') + ': ' + (assignee(task)?.displayName || tbt('Not assigned'))"
+								:aria-label="tbt('Assigned to') + ': ' + (peopleLabel(assignees(task)) || tbt('Not assigned'))"
 								@click.stop="openMenu('assignee', task, $event)">
-								<TbAvatar v-if="assignee(task)"
+								<TbAvatars v-if="assignees(task).length"
 									data-tb-preview="assignee"
-									:person="assignee(task)"
+									:people="assignees(task)"
 									:size="24"
 									:show-name="true" />
 								<span v-else class="tb-table__empty">–</span>
@@ -251,7 +251,7 @@ import { tbt } from '../l10n.js'
 import { priorityChoices, priorityClass, priorityGroup, priorityName } from '../priority.js'
 import { subtaskCount } from '../progress.js'
 import { sort as tbSort } from '../sort.js'
-import { assigneeOf } from '../assignee.js'
+import { assigneesOf, isAssignedTo, peopleLabel } from '../assignee.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { handleSelectClick } from '../store/selection.js'
 import { STATUS, statusChoices, statusLabel } from '../status.js'
@@ -259,7 +259,7 @@ import { openComments } from '../route.js'
 import { offsetAtPoint } from '../title.js'
 import { moveColumn, normalizeColumns, shownColumns, storableColumns, treeRows } from '../table.js'
 import { scrollerHeightMixin, viewMixin } from '../view.js'
-import TbAvatar from './TbAvatar.vue'
+import TbAvatars from './TbAvatars.vue'
 import TbCommentBadge from './TbCommentBadge.vue'
 import TbCommentLine from './TbCommentLine.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
@@ -297,7 +297,7 @@ export default {
 		MenuDown,
 		MenuUp,
 		NoteTextOutline,
-		TbAvatar,
+		TbAvatars,
 		TbCommentBadge,
 		TbCommentLine,
 		TbDateInput,
@@ -386,8 +386,7 @@ export default {
 				return priorityChoices().map(choice => ({ ...choice, checked: choice.group === current }))
 			}
 			case 'assignee': {
-				const current = assigneeOf(task)?.uid || null
-				const items = this.people.map(person => ({ value: person.uid, label: person.displayName, person, checked: person.uid === current }))
+				const items = this.people.map(person => ({ value: person.uid, label: person.displayName, person, checked: isAssignedTo(task, person.uid) }))
 				items.push({ value: '', label: tbt('Remove assignment'), icon: AccountOffOutline, checked: false })
 				return items
 			}
@@ -459,8 +458,9 @@ export default {
 			return priorityName(priorityGroup(task))
 		},
 		priorityClass,
-		assignee(task) {
-			return assigneeOf(task)
+		peopleLabel,
+		assignees(task) {
+			return assigneesOf(task)
 		},
 		parent(task) {
 			return parentTask(task)
@@ -634,8 +634,15 @@ export default {
 					await this.$store.dispatch('setPriority', { task, priority: value })
 					break
 				case 'assignee': {
-					const person = value ? people.find(entry => entry.uid === value) || null : null
-					await this.$store.dispatch('setTbAssignee', { task, person })
+					// Choosing a person adds or removes that person
+					const current = assigneesOf(task)
+					const person = people.find(entry => entry.uid === value)
+					await this.$store.dispatch('setTbAssignees', {
+						task,
+						people: !person
+							? []
+							: isAssignedTo(task, value) ? current.filter(entry => entry.uid !== value) : [...current, person],
+					})
 					break
 				}
 				case 'due':

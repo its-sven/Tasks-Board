@@ -10,7 +10,7 @@
  * "Project" = main task (a task without a parent that has subtasks).
  */
 
-import { assigneeOf } from './assignee.js'
+import { assigneesOf } from './assignee.js'
 import { parentTask } from './board.js'
 import { boardColumn, followUpDate, followUpState, isFollowUpDue, isWaitingTagName } from './waiting.js'
 import { isOverdue } from './dates.js'
@@ -131,7 +131,7 @@ export function filterTasks(tasks, { calendars = [], project = null, people = []
 		if (project && rootOf(task).key !== project) {
 			return false
 		}
-		if (people.length && !people.includes(assigneeOf(task)?.uid || NOBODY)) {
+		if (people.length && !(assigneesOf(task).length ? assigneesOf(task).some(person => people.includes(person.uid)) : people.includes(NOBODY))) {
 			return false
 		}
 		if (tagKeys.length && !task.tags.some(tag => tagKeys.includes(tag.toLowerCase()))) {
@@ -193,7 +193,7 @@ export function summary(tasks, now = moment()) {
 		if (isFollowUpDue(task, now)) {
 			followUps++
 		}
-		if (!assigneeOf(task)) {
+		if (!assigneesOf(task).length) {
 			unassigned++
 		}
 	}
@@ -234,8 +234,14 @@ export function breakdown(tasks, dimension, { now = moment(), limit = 8 } = {}) 
 		}
 		switch (dimension) {
 		case 'person': {
-			const person = assigneeOf(task)
-			add(person ? 'user:' + person.uid : NOBODY, person ? person.displayName || person.uid : null, null, state)
+			// A shared task counts for each of its persons
+			const people = assigneesOf(task)
+			if (!people.length) {
+				add(NOBODY, null, null, state)
+			}
+			for (const person of people) {
+				add('user:' + person.uid, person.displayName || person.uid, null, state)
+			}
 			break
 		}
 		case 'calendar':
@@ -304,7 +310,7 @@ export function attention(tasks, now = moment()) {
 			.sort((a, b) => (followUpDate(a, now)?.valueOf() ?? 0) - (followUpDate(b, now)?.valueOf() ?? 0)),
 		nextFollowUps: open.filter(task => followUpState(task, now) === 'pending' && !followUpDate(task, now).isAfter(nextUntil, 'day'))
 			.sort((a, b) => followUpDate(a, now).valueOf() - followUpDate(b, now).valueOf() || a.summary.localeCompare(b.summary)),
-		unassigned: open.filter(task => !assigneeOf(task) && workState(task, now) !== 'waiting')
+		unassigned: open.filter(task => !assigneesOf(task).length && workState(task, now) !== 'waiting')
 			.sort(byPriority),
 		stale: open.filter(task => priorityGroup(task) === 'high'
 			&& workState(task, now) !== 'waiting'

@@ -9,7 +9,7 @@
  */
 
 import Requests from '../../services/requests.js'
-import { assigneeOf, writeAssignee } from '../assignee.js'
+import { assigneesOf, completedRecipients, writeAssignees } from '../assignee.js'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import { generateUrl } from '@nextcloud/router'
@@ -57,7 +57,7 @@ async function waitForSave(task) {
  *
  * @param {string} type assigned, completed or comment
  * @param {object} task The task
- * @param {object} extra More fields, e.g. { commentId } for a comment
+ * @param {object} extra More fields: { commentId } for a comment, { persons } who are newly assigned
  * @return {Promise<object|null>} The answer ({ sent, reason })
  */
 export async function requestNotification(type, task, extra = {}) {
@@ -97,16 +97,16 @@ const mutations = {
 	},
 
 	/**
-	 * Sets the assigned person of a task (without saving)
+	 * Sets the assigned persons of a task (without saving)
 	 *
 	 * @param {object} state The module state
 	 * @param {object} data Destructuring object
 	 * @param {object} data.task The task
-	 * @param {object|null} data.person The person or null
+	 * @param {Array} data.people The persons
 	 * @param {string} data.assignedBy User id of the person who assigns
 	 */
-	tbSetAssignee(state, { task, person, assignedBy }) {
-		task._tbAssignee = writeAssignee(task.vtodo, person, assignedBy)
+	tbSetAssignees(state, { task, people, assignedBy }) {
+		task._tbAssignees = writeAssignees(task.vtodo, people, assignedBy)
 		task.updateLastModified?.()
 	},
 }
@@ -141,31 +141,34 @@ const actions = {
 	},
 
 	/**
-	 * Assigns a task to a person (or removes the assignment), saves it and
-	 * notifies the person.
+	 * Sets the assigned persons of a task (none: removes the assignment), saves it
+	 * and notifies the persons who are new.
 	 *
 	 * @param {object} context The store context
 	 * @param {object} data Destructuring object
 	 * @param {object} data.task The task
-	 * @param {object|null} data.person { uid, displayName, email } or null
+	 * @param {Array} data.people [{ uid, displayName, email }]
 	 * @param {boolean} data.notify Send a notification
 	 * @return {Promise}
 	 */
-	async setTbAssignee(context, { task, person, notify = true }) {
-		const before = assigneeOf(task)
-		if ((before?.uid || null) === (person?.uid || null)) {
+	async setTbAssignees(context, { task, people, notify = true }) {
+		const before = assigneesOf(task).map(person => person.uid)
+		const after = people.map(person => person.uid)
+		const added = after.filter(uid => !before.includes(uid))
+		const removed = before.filter(uid => !after.includes(uid))
+		if (!added.length && !removed.length) {
 			return
 		}
 		const me = currentUid()
-		context.commit('tbSetAssignee', { task, person, assignedBy: me })
+		context.commit('tbSetAssignees', { task, people, assignedBy: me })
 		await context.dispatch('updateTask', task)
 		// Nobody is told about a change that was not saved
 		if (!notify || task.syncStatus?.status === 'error') {
 			return
 		}
-		// Also when the assignment was removed: the server removes outdated notifications
-		if ((person && person.uid !== me) || (before && before.uid !== me)) {
-			await requestNotification('assigned', task)
+		// Also when a person was removed: the server removes outdated notifications
+		if ([...added, ...removed].some(uid => uid !== me)) {
+			await requestNotification('assigned', task, { persons: added })
 		}
 	},
 }
@@ -174,8 +177,8 @@ const actions = {
 const COMPLETING_MUTATIONS = ['setComplete', 'setStatus', 'setCompletedDate']
 
 /**
- * Vuex plugin: when someone completes a task that another person assigned,
- * that person gets a notification (after the task was saved).
+ * Vuex plugin: when someone completes a task that another person assigned or
+ * shares, that person gets a notification (after the task was saved).
  *
  * @param {object} store The Vuex store
  */
@@ -198,13 +201,15 @@ export function tbAssignmentPlugin(store) {
 				return
 			}
 			task._tbCompletionPending = false
-			const assignee = assigneeOf(task)
-			if (!task.completed || !assignee?.assignedBy || assignee.assignedBy === currentUid()) {
+			// Also without anyone to tell: the server removes the "assigned" notifications of the others
+			const me = currentUid()
+			if (!task.completed || !assigneesOf(task).some(person => person.uid !== me || (person.assignedBy && person.assignedBy !== me))) {
 				return
 			}
+			const recipients = completedRecipients(task).filter(uid => uid !== me)
 			// Subtasks completed together with their main task: one notification for the main task is enough
 			const parent = task.related ? store.getters.getParentTask(task) : null
-			if (parent?.completed && assigneeOf(parent)?.assignedBy === assignee.assignedBy) {
+			if (parent?.completed && recipients.every(uid => completedRecipients(parent).includes(uid))) {
 				return
 			}
 			requestNotification('completed', task)

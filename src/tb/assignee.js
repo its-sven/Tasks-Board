@@ -4,15 +4,15 @@
  */
 
 /**
- * Assignment of a task to one person.
+ * Assignment of a task to one or several persons.
  *
- * Stored as ATTENDEE of the VTODO, so other clients (Thunderbird, phones) see a
- * participant. The Nextcloud user id is kept in X-NC-USERID, the person who
- * assigned the task in X-TASKS-BOARD-ASSIGNED-BY. SCHEDULE-AGENT=CLIENT keeps the server
- * from sending invitations. Attendees without X-NC-USERID (from other clients)
- * are left untouched. PARTSTAT follows the status of the task (RFC 5545 and
- * RFC 10051: IN-PROCESS, COMPLETED, FAILED), so other apps see how far the
- * person got.
+ * Stored as ATTENDEE of the VTODO, one per person, so other clients (Thunderbird,
+ * phones) see participants. The task has one status for all of them. The Nextcloud
+ * user id is kept in X-NC-USERID, the person who assigned the task in
+ * X-TASKS-BOARD-ASSIGNED-BY. SCHEDULE-AGENT=CLIENT keeps the server from sending
+ * invitations. Attendees without X-NC-USERID (from other clients) are left untouched.
+ * PARTSTAT follows the status of the task (RFC 5545 and RFC 10051: IN-PROCESS,
+ * COMPLETED, FAILED), so other apps see how far the task got.
  */
 
 import ICAL from 'ical.js'
@@ -36,7 +36,7 @@ function mailOf(value) {
 const PROGRESS_PARTSTATS = ['IN-PROCESS', 'COMPLETED', 'FAILED']
 
 /**
- * The PARTSTAT of the assigned person for a status of the task
+ * The PARTSTAT of an assigned person for a status of the task
  *
  * @param {string|null} status The STATUS of the task
  * @return {string|null} The PARTSTAT, null for "leave it" (cancelled)
@@ -49,7 +49,7 @@ export function partstatFor(status) {
 }
 
 /**
- * Sets the PARTSTAT of the assigned person after the status of the task changed.
+ * Sets the PARTSTAT of the assigned persons after the status of the task changed.
  * An answer from another app (e.g. ACCEPTED) stays while the task is not started.
  *
  * @param {ICAL.Component} vtodo The VTODO
@@ -73,80 +73,154 @@ export function syncAssigneePartstat(vtodo) {
 }
 
 /**
- * Reads the assigned person of a task
+ * Reads the assigned persons of a task
  *
  * @param {ICAL.Component} vtodo The VTODO
- * @return {{uid: string, displayName: string, email: string, assignedBy: string}|null}
+ * @return {Array<{uid: string, displayName: string, email: string, assignedBy: string}>} In stored order
  */
-export function readAssignee(vtodo) {
-	if (!vtodo) {
-		return null
-	}
-	for (const property of vtodo.getAllProperties('attendee')) {
-		const uid = property.getParameter(USER_PARAM)
-		if (uid) {
-			return {
-				uid: String(uid),
+export function readAssignees(vtodo) {
+	const people = new Map()
+	for (const property of vtodo?.getAllProperties('attendee') || []) {
+		const uid = String(property.getParameter(USER_PARAM) || '')
+		if (uid && !people.has(uid)) {
+			people.set(uid, {
+				uid,
 				displayName: String(property.getParameter('cn') || uid),
 				email: mailOf(String(property.getFirstValue() || '')),
 				assignedBy: String(property.getParameter(ASSIGNED_BY_PARAM) || ''),
-			}
+			})
 		}
 	}
-	return null
+	return [...people.values()]
 }
 
 /**
- * Sets (or removes) the assigned person of a task
+ * Sets the assigned persons of a task. Persons who are assigned already keep their
+ * property (who assigned them, their answer from another app).
  *
  * @param {ICAL.Component} vtodo The VTODO
- * @param {{uid: string, displayName: string, email: string}|null} person The person, null to remove
- * @param {string} assignedBy User id of the person who assigns
- * @return {object|null} The assignee as readAssignee() returns it
+ * @param {Array<{uid: string, displayName: string, email: string, assignedBy: (string|undefined)}>} people The persons, empty to remove all
+ * @param {string} assignedBy User id of the person who assigns (if a person brings none along)
+ * @return {Array} The assignees as readAssignees() returns them
  */
-export function writeAssignee(vtodo, person, assignedBy) {
+export function writeAssignees(vtodo, people, assignedBy) {
+	const wanted = new Map((people || []).filter(person => person?.uid).map(person => [person.uid, person]))
+	const kept = new Set()
 	for (const property of vtodo.getAllProperties('attendee')) {
-		if (property.getParameter(USER_PARAM)) {
+		const uid = String(property.getParameter(USER_PARAM) || '')
+		if (!uid) {
+			continue
+		}
+		if (wanted.has(uid) && !kept.has(uid)) {
+			kept.add(uid)
+		} else {
 			vtodo.removeProperty(property)
 		}
 	}
-	if (!person || !person.uid) {
-		return null
+	for (const person of wanted.values()) {
+		if (kept.has(person.uid)) {
+			continue
+		}
+		const property = new ICAL.Property('attendee', vtodo)
+		property.setValue(person.email ? 'mailto:' + person.email : 'urn:x-nextcloud:user:' + encodeURIComponent(person.uid))
+		property.setParameter('cn', person.displayName || person.uid)
+		property.setParameter('cutype', 'INDIVIDUAL')
+		property.setParameter('role', 'REQ-PARTICIPANT')
+		property.setParameter('partstat', partstatFor(vtodo.getFirstPropertyValue('status')) || 'NEEDS-ACTION')
+		property.setParameter('schedule-agent', 'CLIENT')
+		property.setParameter(USER_PARAM, person.uid)
+		const by = person.assignedBy || assignedBy
+		if (by) {
+			property.setParameter(ASSIGNED_BY_PARAM, by)
+		}
+		vtodo.addProperty(property)
 	}
-	const property = new ICAL.Property('attendee', vtodo)
-	property.setValue(person.email ? 'mailto:' + person.email : 'urn:x-nextcloud:user:' + encodeURIComponent(person.uid))
-	property.setParameter('cn', person.displayName || person.uid)
-	property.setParameter('cutype', 'INDIVIDUAL')
-	property.setParameter('role', 'REQ-PARTICIPANT')
-	property.setParameter('partstat', partstatFor(vtodo.getFirstPropertyValue('status')) || 'NEEDS-ACTION')
-	property.setParameter('schedule-agent', 'CLIENT')
-	property.setParameter(USER_PARAM, person.uid)
-	if (assignedBy) {
-		property.setParameter(ASSIGNED_BY_PARAM, assignedBy)
-	}
-	vtodo.addProperty(property)
-	return readAssignee(vtodo)
+	return readAssignees(vtodo)
 }
 
 /**
- * The assigned person of a task model (kept in task._tbAssignee)
+ * The assigned persons of a task model (kept in task._tbAssignees)
+ *
+ * @param {object} task The task
+ * @return {Array}
+ */
+export function assigneesOf(task) {
+	return task?._tbAssignees || []
+}
+
+/**
+ * The first assigned person, for the places that show only one
  *
  * @param {object} task The task
  * @return {object|null}
  */
 export function assigneeOf(task) {
-	return task?._tbAssignee || null
+	return assigneesOf(task)[0] || null
 }
 
 /**
- * Whether a task is assigned to a user
+ * The names of persons for display, sorted
+ *
+ * @param {Array} people The persons
+ * @return {string} Names separated by commas ('' for nobody)
+ */
+export function peopleLabel(people) {
+	return people.map(person => person.displayName || person.uid).sort((a, b) => a.localeCompare(b)).join(', ')
+}
+
+/**
+ * Key for a set of persons, independent of their order
+ *
+ * @param {Array} people The persons
+ * @return {string} '' for nobody
+ */
+export function peopleKey(people) {
+	return people.map(person => person.uid).sort().join('+')
+}
+
+/**
+ * The persons of a task after it was dragged from one person to another. Only the
+ * person it was dragged from is replaced, the others stay.
+ *
+ * @param {Array} people The assigned persons
+ * @param {object|null} from The person it was dragged from (null: nobody)
+ * @param {object|null} to The person it was dropped on (null: nobody)
+ * @return {Array}
+ */
+export function replacePerson(people, from, to) {
+	const others = people.filter(person => person.uid !== from?.uid && person.uid !== to?.uid)
+	if (!to) {
+		return others
+	}
+	const index = people.findIndex(person => person.uid === from?.uid)
+	others.splice(index < 0 ? others.length : index, 0, people.find(person => person.uid === to.uid) || to)
+	return others
+}
+
+/**
+ * Whether a task is assigned to a user (alone or together with others)
  *
  * @param {object} task The task
  * @param {string} uid The user id
  * @return {boolean}
  */
 export function isAssignedTo(task, uid) {
-	return !!uid && assigneeOf(task)?.uid === uid
+	return !!uid && assigneesOf(task).some(person => person.uid === uid)
+}
+
+/**
+ * Who hears that a task was completed: whoever assigned it and, if several persons
+ * share the task, all of them (same rule as AssignmentService::completedRecipients)
+ *
+ * @param {object} task The task
+ * @return {string[]} User ids
+ */
+export function completedRecipients(task) {
+	const people = assigneesOf(task)
+	return [...new Set([
+		...people.map(person => person.assignedBy),
+		...(people.length > 1 ? people.map(person => person.uid) : []),
+	])].filter(Boolean)
 }
 
 /**
@@ -161,8 +235,7 @@ export function matchesAssigneeFilter(task, filter) {
 	if (!wanted.length) {
 		return true
 	}
-	const assignee = assigneeOf(task)
-	return wanted.some(uid => uid === UNASSIGNED ? !assignee : assignee?.uid === uid)
+	return wanted.some(uid => uid === UNASSIGNED ? !assigneesOf(task).length : isAssignedTo(task, uid))
 }
 
 /**
@@ -173,10 +246,9 @@ export function matchesAssigneeFilter(task, filter) {
  */
 export function peopleOf(tasks) {
 	const people = new Map()
-	for (const task of tasks) {
-		const assignee = assigneeOf(task)
-		if (assignee && !people.has(assignee.uid)) {
-			people.set(assignee.uid, { uid: assignee.uid, displayName: assignee.displayName })
+	for (const { uid, displayName } of tasks.flatMap(assigneesOf)) {
+		if (!people.has(uid)) {
+			people.set(uid, { uid, displayName: displayName || uid })
 		}
 	}
 	return [...people.values()].sort((a, b) => a.displayName.localeCompare(b.displayName))

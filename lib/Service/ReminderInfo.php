@@ -16,7 +16,7 @@ use Sabre\VObject\Reader;
  *
  * - open:     neither completed nor cancelled
  * - uid:      UID of the task (key of the sent marks)
- * - assignee: user id of the assigned person (X-NC-USERID) or null
+ * - assignees: user ids of the assigned persons (X-NC-USERID)
  * - due:      due date, see when()
  * - followUp: follow-up date of a waiting task (waiting tag set), see when()
  *
@@ -29,7 +29,7 @@ class ReminderInfo {
 	 *
 	 * @param string $data iCalendar data of the calendar object
 	 * @param string $waitingTag The waiting tag of the instance
-	 * @return array{open: bool, uid?: string, assignee?: string|null, due?: array|null, followUp?: array|null}
+	 * @return array{open: bool, uid?: string, assignees?: string[], due?: array|null, followUp?: array|null}
 	 */
 	public static function fromData(string $data, string $waitingTag): array {
 		// Cheap pre-filter before parsing: without a due date or the waiting tag
@@ -72,19 +72,11 @@ class ReminderInfo {
 	 *
 	 * @param Component $vtodo The task
 	 * @param string $waitingTag The waiting tag of the instance
-	 * @return array{open: bool, uid?: string, assignee?: string|null, due?: array|null, followUp?: array|null}
+	 * @return array{open: bool, uid?: string, assignees?: string[], due?: array|null, followUp?: array|null}
 	 */
 	public static function fromTodo(Component $vtodo, string $waitingTag): array {
 		if (!self::isOpen($vtodo)) {
 			return ['open' => false];
-		}
-		$assignee = null;
-		foreach ($vtodo->select('ATTENDEE') as $attendee) {
-			$uid = isset($attendee['X-NC-USERID']) ? (string)$attendee['X-NC-USERID'] : '';
-			if ($uid !== '') {
-				$assignee = $uid;
-				break;
-			}
 		}
 		$followUp = null;
 		if ($waitingTag !== '' && self::hasTag($vtodo, $waitingTag)) {
@@ -93,7 +85,7 @@ class ReminderInfo {
 		return [
 			'open' => true,
 			'uid' => (string)$vtodo->UID,
-			'assignee' => $assignee,
+			'assignees' => array_column(AssignmentService::readAssignees($vtodo), 'uid'),
 			'due' => $vtodo->DUE instanceof DateTime ? self::when($vtodo->DUE) : null,
 			'followUp' => $followUp,
 		];

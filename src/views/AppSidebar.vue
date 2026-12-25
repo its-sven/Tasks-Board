@@ -148,7 +148,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 							@change-calendar="changeCalendar" />
 					</div>
 					<!-- Tasks Board: assigned person -->
-					<div v-show="!readOnly || task._tbAssignee" class="tb-named">
+					<div v-show="!readOnly || task._tbAssignees.length" class="tb-named">
 						<span class="tb-named__name">
 							<AccountOutline :size="18" />
 							{{ tbt('Person') }}

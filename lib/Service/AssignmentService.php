@@ -241,22 +241,23 @@ class AssignmentService {
 	}
 
 	/**
-	 * The assigned person of a task
+	 * The assigned persons of a task
 	 *
 	 * @param Component $vtodo The task
-	 * @return array{uid: string, assignedBy: string}|null
+	 * @return list<array{uid: string, assignedBy: string}>
 	 */
-	public function readAssignee(Component $vtodo): ?array {
+	public static function readAssignees(Component $vtodo): array {
+		$assignees = [];
 		foreach ($vtodo->select('ATTENDEE') as $attendee) {
 			$uid = isset($attendee['X-NC-USERID']) ? (string)$attendee['X-NC-USERID'] : '';
-			if ($uid !== '') {
-				return [
+			if ($uid !== '' && !isset($assignees[$uid])) {
+				$assignees[$uid] = [
 					'uid' => $uid,
 					'assignedBy' => isset($attendee['X-TASKS-BOARD-ASSIGNED-BY']) ? (string)$attendee['X-TASKS-BOARD-ASSIGNED-BY'] : '',
 				];
 			}
 		}
-		return null;
+		return array_values($assignees);
 	}
 
 	/**
@@ -305,18 +306,53 @@ class AssignmentService {
 	}
 
 	/**
-	 * Who hears of a new comment: the assigned person and whoever assigned the task, not the author
+	 * Who hears of a new comment: the assigned persons and whoever assigned the task, not the author
 	 *
-	 * @param array{uid: string, assignedBy: string}|null $assignee The assigned person
+	 * @param list<array{uid: string, assignedBy: string}> $assignees The assigned persons
 	 * @param string $authorId The author of the comment
 	 * @return string[] User ids
 	 */
-	public static function commentRecipients(?array $assignee, string $authorId): array {
-		if ($assignee === null) {
-			return [];
-		}
-		$recipients = array_filter([$assignee['uid'], $assignee['assignedBy']], fn (string $uid): bool => $uid !== '' && $uid !== $authorId);
-		return array_values(array_unique($recipients));
+	public static function commentRecipients(array $assignees, string $authorId): array {
+		return self::others([...array_column($assignees, 'uid'), ...array_column($assignees, 'assignedBy')], $authorId);
+	}
+
+	/**
+	 * Who hears that a task was completed: whoever assigned it and, if several
+	 * persons share the task, all of them (same rule as completedRecipients() in
+	 * src/tb/assignee.js), not the person who completed it
+	 *
+	 * @param list<array{uid: string, assignedBy: string}> $assignees The assigned persons
+	 * @param string $actorId Who completed the task
+	 * @return string[] User ids
+	 */
+	public static function completedRecipients(array $assignees, string $actorId): array {
+		return self::others([
+			...array_column($assignees, 'assignedBy'),
+			...(count($assignees) > 1 ? array_column($assignees, 'uid') : []),
+		], $actorId);
+	}
+
+	/**
+	 * Who gets the notification about an assignment: the persons who are new. Without
+	 * that information everyone who is assigned.
+	 *
+	 * @param list<array{uid: string, assignedBy: string}> $assignees The assigned persons
+	 * @param string[]|null $persons The new persons (null: unknown)
+	 * @param string $actorId Who assigned the task
+	 * @return string[] User ids
+	 */
+	public static function assignedRecipients(array $assignees, ?array $persons, string $actorId): array {
+		$uids = array_column($assignees, 'uid');
+		return self::others($persons === null ? $uids : array_intersect($uids, $persons), $actorId);
+	}
+
+	/**
+	 * @param string[] $uids User ids
+	 * @param string $actorId This user is left out
+	 * @return string[] Each user once
+	 */
+	private static function others(array $uids, string $actorId): array {
+		return array_values(array_unique(array_filter($uids, fn (string $uid): bool => $uid !== '' && $uid !== $actorId)));
 	}
 
 	/**
@@ -341,9 +377,9 @@ class AssignmentService {
 	/**
 	 * Sends a notification for a task if the stored task justifies it.
 	 *
-	 * - assigned:  the assignee gets a notification (unless they assigned themselves)
-	 * - completed: whoever assigned the task gets a notification when someone else completed it
-	 * - comment:   the assigned person and whoever assigned the task hear of a new comment
+	 * - assigned:  the new assignees get a notification (unless they assigned themselves)
+	 * - completed: whoever assigned or shares the task gets a notification when someone else completed it
+	 * - comment:   the assigned persons and whoever assigned the task hear of a new comment
 	 *              (the comment must be in the stored task, written by the actor)
 	 *
 	 * @param string $actorId The user who made the change
@@ -351,9 +387,10 @@ class AssignmentService {
 	 * @param string $calendarId List id as in the app URL (of the actor)
 	 * @param string $objectUri File name of the task
 	 * @param string $commentId The new comment (type comment)
+	 * @param string[]|null $persons Who is newly assigned (type assigned, null: unknown)
 	 * @return array{sent: bool, reason: string}
 	 */
-	public function notify(string $actorId, string $type, string $calendarId, string $objectUri, string $commentId = ''): array {
+	public function notify(string $actorId, string $type, string $calendarId, string $objectUri, string $commentId = '', ?array $persons = null): array {
 		if (!in_array($type, ['assigned', 'completed', 'comment'], true)) {
 			return ['sent' => false, 'reason' => 'type'];
 		}
@@ -365,7 +402,7 @@ class AssignmentService {
 		if ($vtodo === null) {
 			return ['sent' => false, 'reason' => 'task'];
 		}
-		$assignee = $this->readAssignee($vtodo);
+		$assignees = self::readAssignees($vtodo);
 		$taskUid = (string)$vtodo->UID;
 		$summary = isset($vtodo->SUMMARY) ? (string)$vtodo->SUMMARY : '';
 		$objectId = $this->objectId($calendar, $taskUid);
@@ -384,7 +421,7 @@ class AssignmentService {
 				return ['sent' => false, 'reason' => 'comment'];
 			}
 			$sent = 0;
-			foreach (self::commentRecipients($assignee, $actorId) as $recipient) {
+			foreach (self::commentRecipients($assignees, $actorId) as $recipient) {
 				if (!$this->isMember($calendar, $recipient) || !$this->wantsNotification($recipient, 'notifyComment')) {
 					continue;
 				}
@@ -402,42 +439,58 @@ class AssignmentService {
 		}
 
 		if ($type === 'assigned') {
-			// Older notifications about this task are obsolete (e.g. someone else was assigned before)
-			$this->dismiss($objectId);
-			if ($assignee === null) {
+			$uids = array_column($assignees, 'uid');
+			if ($persons === null || $uids === []) {
+				$this->dismiss($objectId);
+			} else {
+				// Older notifications are obsolete for everyone who is new or no longer assigned
+				foreach ($this->getMemberIds($calendar) as $memberId) {
+					if (in_array($memberId, $persons, true) || !in_array($memberId, $uids, true)) {
+						$this->dismiss($objectId, $memberId);
+					}
+				}
+			}
+			if ($uids === []) {
 				return ['sent' => false, 'reason' => 'unassigned'];
 			}
-			$recipient = $assignee['uid'];
+			$recipients = self::assignedRecipients($assignees, $persons, $actorId);
 			$pref = 'notifyAssigned';
 		} else {
 			$status = isset($vtodo->STATUS) ? strtoupper((string)$vtodo->STATUS) : '';
-			if ($status !== 'COMPLETED' || $assignee === null || $assignee['assignedBy'] === '') {
+			if ($status !== 'COMPLETED' || $assignees === []) {
 				return ['sent' => false, 'reason' => 'not completed or not assigned'];
 			}
-			$recipient = $assignee['assignedBy'];
+			$recipients = self::completedRecipients($assignees, $actorId);
 			$pref = 'notifyCompleted';
-			// The assignee does not need the "assigned" notification any more
-			$this->dismiss($objectId, $assignee['uid']);
+			// The assignees do not need the "assigned" notification any more
+			foreach ($assignees as $assignee) {
+				$this->dismiss($objectId, $assignee['uid']);
+			}
 		}
 
-		if ($recipient === $actorId) {
-			return ['sent' => false, 'reason' => 'self'];
+		$reason = 'self';
+		$sent = 0;
+		foreach ($recipients as $recipient) {
+			if (!$this->isMember($calendar, $recipient)) {
+				$reason = 'no access';
+				continue;
+			}
+			if (!$this->wantsNotification($recipient, $pref)) {
+				$reason = 'preference';
+				continue;
+			}
+			$notification = $this->notificationManager->createNotification();
+			$notification->setApp(Application::APP_ID)
+				->setUser($recipient)
+				->setDateTime(new \DateTime())
+				->setObject('task', $objectId)
+				->setSubject($type, $params + ($type === 'completed'
+					? ['shared' => !in_array($recipient, array_column($assignees, 'assignedBy'), true)]
+					: []));
+			$this->notificationManager->notify($notification);
+			$sent++;
 		}
-		if (!$this->isMember($calendar, $recipient)) {
-			return ['sent' => false, 'reason' => 'no access'];
-		}
-		if (!$this->wantsNotification($recipient, $pref)) {
-			return ['sent' => false, 'reason' => 'preference'];
-		}
-
-		$notification = $this->notificationManager->createNotification();
-		$notification->setApp(Application::APP_ID)
-			->setUser($recipient)
-			->setDateTime(new \DateTime())
-			->setObject('task', $objectId)
-			->setSubject($type, $params);
-		$this->notificationManager->notify($notification);
-		return ['sent' => true, 'reason' => ''];
+		return ['sent' => $sent > 0, 'reason' => $sent > 0 ? '' : $reason];
 	}
 
 	/**

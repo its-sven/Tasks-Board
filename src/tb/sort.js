@@ -8,7 +8,7 @@
  */
 
 import { sort as upstreamSort } from '../store/storeHelper.js'
-import { assigneeOf } from './assignee.js'
+import { assigneesOf, peopleLabel } from './assignee.js'
 import { parentTask } from './board.js'
 import { boardColumn, followUpDate, followUpState, isWaitingTagName } from './waiting.js'
 import { PRIORITY_GROUPS, priorityGroup } from './priority.js'
@@ -43,15 +43,15 @@ function bySummary(a, b) {
 }
 
 /**
- * By assigned person (name), unassigned tasks last
+ * By assigned persons (names), unassigned tasks last
  *
  * @param {object} a Task
  * @param {object} b Task
  * @return {number}
  */
 function byAssignee(a, b) {
-	const na = assigneeOf(a)?.displayName
-	const nb = assigneeOf(b)?.displayName
+	const na = peopleLabel(assigneesOf(a))
+	const nb = peopleLabel(assigneesOf(b))
 	if (!na || !nb) {
 		return (na ? 0 : 1) - (nb ? 0 : 1)
 	}
@@ -130,18 +130,20 @@ export function groupTasks(tasks, grouping, now = moment()) {
 			.filter(group => group.tasks.length)
 	}
 	if (grouping === 'assignee') {
+		// A task with several persons shows up under each of them
 		const byPerson = new Map()
 		const unassigned = []
 		for (const task of tasks) {
-			const assignee = assigneeOf(task)
-			if (!assignee) {
+			const people = assigneesOf(task)
+			if (!people.length) {
 				unassigned.push(task)
-				continue
 			}
-			if (!byPerson.has(assignee.uid)) {
-				byPerson.set(assignee.uid, { key: 'assignee-' + assignee.uid, type: 'assignee', value: assignee.displayName, uid: assignee.uid, tasks: [] })
+			for (const { uid, displayName } of people) {
+				if (!byPerson.has(uid)) {
+					byPerson.set(uid, { key: 'assignee-' + uid, type: 'assignee', value: displayName, uid, tasks: [] })
+				}
+				byPerson.get(uid).tasks.push(task)
 			}
-			byPerson.get(assignee.uid).tasks.push(task)
 		}
 		const groups = [...byPerson.values()].sort((a, b) => a.value.localeCompare(b.value))
 		if (unassigned.length) {

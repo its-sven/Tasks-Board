@@ -10,7 +10,7 @@
 import SyncStatus from '../../models/syncStatus.js'
 import Task from '../../models/task.js'
 import { randomUUID } from '../../utils/crypto.js'
-import { assigneeOf } from '../assignee.js'
+import { assigneesOf } from '../assignee.js'
 import { removeAllComments } from '../comments.js'
 import { remapLinks, writeDependsOn, writeLinks } from '../dependencies.js'
 import { tbt } from '../l10n.js'
@@ -116,8 +116,7 @@ const actions = {
 		const me = currentUid()
 		for (const copy of created) {
 			const task = context.getters.getTaskByUid(copy.uid) || copy
-			const assignee = assigneeOf(task)
-			if (assignee?.uid && assignee.uid !== me) {
+			if (assigneesOf(task).some(person => person.uid !== me)) {
 				requestNotification('assigned', task)
 			}
 		}

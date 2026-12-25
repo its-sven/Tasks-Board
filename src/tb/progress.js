@@ -7,7 +7,7 @@
  * Automatic progress of main tasks and defaults for new tasks.
  */
 
-import { assigneeOf, writeAssignee } from './assignee.js'
+import { assigneesOf, writeAssignees } from './assignee.js'
 import { loadCompletedSubtasks } from './closed.js'
 import { tbt } from './l10n.js'
 import { isNotStarted } from './status.js'
@@ -133,10 +133,9 @@ export function applyNewTaskDefaults(task, parent, prefs) {
 	if (merged.length !== task.tags.length) {
 		task.tags = merged
 	}
-	// The assigned person of the main task is responsible for the subtask as well
-	const parentAssignee = assigneeOf(parent)
-	if (parentAssignee && !assigneeOf(task)) {
-		task._tbAssignee = writeAssignee(task.vtodo, parentAssignee, parentAssignee.assignedBy)
+	// The assigned persons of the main task are responsible for the subtask as well
+	if (assigneesOf(parent).length && !assigneesOf(task).length) {
+		task._tbAssignees = writeAssignees(task.vtodo, assigneesOf(parent))
 	}
 }
 
@@ -159,12 +158,12 @@ export function setWaiting(task, days) {
  * @param {object} task The new task
  * @param {object} getters The store getters
  * @param {object} taskData The data passed to createTask
- *   (tbAssignee: person to assign, tbWaitDays: waiting with follow-up in that many days)
+ *   (tbAssignees: persons to assign, tbWaitDays: waiting with follow-up in that many days)
  */
 export function tbBeforeCreateTask(task, getters, taskData = {}) {
 	const parent = task.related ? getters.getParentTask(task) : null
-	if (taskData.tbAssignee?.uid) {
-		task._tbAssignee = writeAssignee(task.vtodo, taskData.tbAssignee, taskData.tbAssignee.assignedBy || '')
+	if (taskData.tbAssignees?.length) {
+		task._tbAssignees = writeAssignees(task.vtodo, taskData.tbAssignees)
 	}
 	if (Number.isInteger(taskData.tbWaitDays)) {
 		setWaiting(task, taskData.tbWaitDays)

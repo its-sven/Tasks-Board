@@ -360,7 +360,7 @@ describe('board - new tasks in collections', () => {
 		expect(collectionTaskProperties('today', { now, allDay: true })).toEqual({ due: '2026-12-07T00:00:00', allDay: true })
 		expect(collectionTaskProperties('week', { now })).toEqual({ due: '2026-12-07T00:00:00', allDay: false })
 		expect(collectionTaskProperties('current', { now })).toEqual({ start: '2026-12-07T09:30:00' })
-		expect(collectionTaskProperties('assigned', { now, me })).toEqual({ tbAssignee: me })
+		expect(collectionTaskProperties('assigned', { now, me })).toEqual({ tbAssignees: [me] })
 		expect(collectionTaskProperties('waiting', { now })).toEqual({ tbWaitDays: 7 })
 		expect(collectionTaskProperties('followup', { now })).toEqual({ tbWaitDays: 0 })
 	})

@@ -236,7 +236,7 @@ export const TIMELINE_COLUMNS = Object.freeze([
 	{ key: 'due', label: 'Due', width: 64 },
 	{ key: 'status', label: 'Status', width: 96 },
 	{ key: 'progress', label: 'Progress', width: 72 },
-	{ key: 'assignee', label: 'Person', width: 48 },
+	{ key: 'assignee', label: 'Person', width: 64 },
 ])
 
 /** Columns shown without a setting (as before they could be chosen) */
@@ -286,33 +286,46 @@ export function drawnDates(from, to) {
  *
  * @param {Array} tasks The main tasks (in their order)
  * @param {string} by 'calendar' or 'assignee'
- * @param {Function} assignee task => person ({ uid, displayName }) or null
+ * @param {Function} assignees task => persons ([{ uid, displayName }]), the task shows up under each of them
  * @return {Array} [{ key, label, calendar, person, tasks }]: lists in their navigation order,
  *   persons by name, tasks without a person last (label null)
  */
-export function groupTimelineTasks(tasks, by, assignee) {
+export function groupTimelineTasks(tasks, by, assignees) {
 	const groups = new Map()
-	for (const task of tasks) {
-		let key
-		let entry
-		if (by === 'assignee') {
-			const person = assignee(task)
-			key = person ? 'person:' + person.uid : 'person:'
-			entry = { label: person ? (person.displayName || person.uid) : null, person, calendar: null }
-		} else {
-			key = 'list:' + task.calendar.id
-			entry = { label: task.calendar.displayName, calendar: task.calendar, person: null }
-		}
+	const add = (key, entry, task) => {
 		if (!groups.has(key)) {
 			groups.set(key, { key, ...entry, tasks: [] })
 		}
 		groups.get(key).tasks.push(task)
+	}
+	for (const task of tasks) {
+		if (by === 'assignee') {
+			const people = assignees(task)
+			for (const person of people.length ? people : [null]) {
+				add('person:' + (person?.uid ?? ''), { label: person ? (person.displayName || person.uid) : null, person, calendar: null }, task)
+			}
+		} else {
+			add('list:' + task.calendar.id, { label: task.calendar.displayName, calendar: task.calendar, person: null }, task)
+		}
 	}
 	const result = [...groups.values()]
 	if (by === 'assignee') {
 		return result.sort((a, b) => (a.label === null) - (b.label === null) || (a.label || '').localeCompare(b.label || ''))
 	}
 	return result.sort((a, b) => (a.calendar.order ?? 0) - (b.calendar.order ?? 0) || a.label.localeCompare(b.label))
+}
+
+/**
+ * Which rows of two linked tasks an arrow connects. Grouped by person, a task has a
+ * row under each of its persons: the arrow stays within a group if both tasks are there.
+ *
+ * @param {Array} from Entries ({ row, index }) of the first task
+ * @param {Array} to Entries of the second task
+ * @return {Array} Pairs [from, to]
+ */
+export function linkedRows(from, to) {
+	const pairs = from.flatMap(a => to.filter(b => b.row.groupKey === a.row.groupKey).map(b => [a, b]))
+	return pairs.length ? pairs : [[from[0], to[0]]]
 }
 
 /**

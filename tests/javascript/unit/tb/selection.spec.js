@@ -1,3 +1,4 @@
+import { writeAssignees } from '../../../../src/tb/assignee.js'
 import selection, { handleSelectClick } from '../../../../src/tb/store/selection.js'
 import { makeCalendar, makeTask } from './helpers.js'
 
@@ -110,5 +111,20 @@ describe('selection - actions for all', () => {
 		expect((await selection.actions.tbBulk(ctx, { action: 'move', value: other })).changed).toBe(2)
 		expect(ctx.calls.filter(call => call[0] === 'moveTask').map(call => call[1])).toEqual(['p', 'x'])
 		expect(ctx.calls).toContainEqual(['commit', 'clearTbSelection'])
+	})
+
+	it('adds and removes one person and leaves the others', async () => {
+		const [max, anna] = ['max', 'anna'].map(uid => ({ uid, displayName: uid }))
+		const calendar = makeCalendar('work')
+		const [a, b] = ['a', 'b'].map(uid => makeTask(calendar, { uid }))
+		a._tbAssignees = writeAssignees(a.vtodo, [max], 'max')
+		const ctx = context([a, b])
+		const people = []
+		ctx.dispatch = async (type, payload) => people.push([payload.task.uid, payload.people.map(person => person.uid)])
+		expect((await selection.actions.tbBulk(ctx, { action: 'assign', value: max })).changed).toBe(1)
+		await selection.actions.tbBulk(ctx, { action: 'assign', value: anna })
+		await selection.actions.tbBulk(ctx, { action: 'unassign', value: max })
+		await selection.actions.tbBulk(ctx, { action: 'assign', value: null })
+		expect(people).toEqual([['b', ['max']], ['a', ['max', 'anna']], ['b', ['anna']], ['a', []], ['a', []]])
 	})
 })

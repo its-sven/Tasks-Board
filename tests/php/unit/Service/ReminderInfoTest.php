@@ -28,7 +28,7 @@ class ReminderInfoTest extends TestCase {
 		$this->assertSame('task-1', $info['uid']);
 		$this->assertSame(['date' => '2026-12-07'], $info['due']);
 		$this->assertNull($info['followUp']);
-		$this->assertNull($info['assignee']);
+		$this->assertSame([], $info['assignees']);
 		// All-day dates are the same day everywhere
 		$this->assertSame('2026-12-07', ReminderInfo::localDate($info['due'], new \DateTimeZone('Pacific/Auckland')));
 	}
@@ -76,7 +76,7 @@ class ReminderInfoTest extends TestCase {
 
 	public function testAssignee(): void {
 		$info = $this->info("DUE;VALUE=DATE:20261207\r\nATTENDEE;CN=Guest:mailto:guest@example.com\r\nATTENDEE;CN=Emma;X-NC-USERID=emma:mailto:emma@example.com\r\n");
-		$this->assertSame('emma', $info['assignee']);
+		$this->assertSame(['emma'], $info['assignees']);
 	}
 
 	public function testTasksWithoutDatesOrInvalidDataAreSkipped(): void {

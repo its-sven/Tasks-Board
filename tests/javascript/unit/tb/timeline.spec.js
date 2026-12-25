@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { barGeometry, dayAt, DEFAULT_TIMELINE_COLUMNS, dragDays, drawnDates, groupTimelineTasks, headerCells, joinSpans, outsideParent, rowSpan, shiftedDates, taskSpan, timelineColumns, visibleRange } from '../../../../src/tb/timeline.js'
+import { barGeometry, dayAt, DEFAULT_TIMELINE_COLUMNS, dragDays, drawnDates, groupTimelineTasks, linkedRows, headerCells, joinSpans, outsideParent, rowSpan, shiftedDates, taskSpan, timelineColumns, visibleRange } from '../../../../src/tb/timeline.js'
 import tbBoard from '../../../../src/tb/store/board.js'
 import tasksModule from '../../../../src/store/tasks.js'
 import { followUpDate, hasFollowUpAlarm } from '../../../../src/tb/waiting.js'
@@ -114,6 +114,21 @@ describe('timeline - dragging', () => {
 })
 
 describe('timeline - columns, drawing, groups', () => {
+	it('shows a task under each of its persons and keeps arrows within a group', () => {
+		const [anna, max] = ['anna', 'max'].map(uid => ({ uid, displayName: uid }))
+		const people = { a: [max, anna], b: [max], c: [] }
+		const groups = groupTimelineTasks(['a', 'b', 'c'].map(uid => ({ uid })), 'assignee', task => people[task.uid])
+		expect(groups.map(group => [group.label, group.tasks.map(task => task.uid)])).toEqual([['anna', ['a']], ['max', ['a', 'b']], [null, ['c']]])
+
+		const entry = (groupKey, index) => ({ row: { groupKey }, index })
+		const a = [entry('anna', 1), entry('max', 3)]
+		const b = [entry('max', 4)]
+		const c = [entry('nobody', 6)]
+		expect(linkedRows(a, b)).toEqual([[a[1], b[0]]])
+		expect(linkedRows(a, a.map(other => ({ ...other }))).length).toBe(2)
+		expect(linkedRows(a, c)).toEqual([[a[0], c[0]]])
+	})
+
 	it('shows the chosen columns in a fixed order, progress and person without a setting', () => {
 		expect(timelineColumns(undefined).map(column => column.key)).toEqual([...DEFAULT_TIMELINE_COLUMNS])
 		expect(timelineColumns(['assignee', 'due', 'start', 'gone']).map(column => column.key)).toEqual(['start', 'due', 'assignee'])
@@ -142,7 +157,7 @@ describe('timeline - columns, drawing, groups', () => {
 		const byList = groupTimelineTasks([t1, t2, t3], 'calendar', () => null)
 		expect(byList.map(group => [group.label, group.tasks.map(task => task.uid)])).toEqual([['Zentrale', ['t2']], ['Außenstelle', ['t1', 't3']]])
 		const people = { t1: { uid: 'max', displayName: 'Max' }, t3: { uid: 'anna', displayName: 'Anna' } }
-		const byPerson = groupTimelineTasks([t1, t2, t3], 'assignee', task => people[task.uid] || null)
+		const byPerson = groupTimelineTasks([t1, t2, t3], 'assignee', task => people[task.uid] ? [people[task.uid]] : [])
 		expect(byPerson.map(group => [group.label, group.tasks.map(task => task.uid)])).toEqual([['Anna', ['t3']], ['Max', ['t1']], [null, ['t2']]])
 	})
 })

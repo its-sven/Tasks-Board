@@ -8,7 +8,7 @@
  */
 
 import { isTaskInList, searchSubTasks, sort } from '../store/storeHelper.js'
-import { assigneeOf, isAssignedTo } from './assignee.js'
+import { assigneesOf, isAssignedTo } from './assignee.js'
 import { isListHidden } from './hidden.js'
 import { PRIORITY_GROUPS, PRIORITY_VALUES, priorityGroup } from './priority.js'
 import { isTemplateCalendar } from './templates.js'
@@ -220,6 +220,7 @@ export function buildBoard(tasks, { lanes = 'none', showCancelled = false, calen
 			continue
 		}
 		let lane
+		let more = []
 		switch (lanes) {
 		case 'calendar':
 			lane = getLane('calendar-' + task.calendar.id, { type: 'calendar', title: task.calendar.displayName, color: task.calendar.color, calendarId: task.calendar.id })
@@ -237,16 +238,17 @@ export function buildBoard(tasks, { lanes = 'none', showCancelled = false, calen
 			break
 		}
 		case 'assignee': {
-			const assignee = assigneeOf(task)
-			lane = assignee
-				? getLane('assignee-' + assignee.uid, { type: 'assignee', title: assignee.displayName, assignee: { uid: assignee.uid, displayName: assignee.displayName, email: assignee.email } })
-				: getLane('assignee-none', { type: 'assigneeNone' })
+			// A task with several persons shows up in the row of each of them
+			[lane, ...more] = assigneesOf(task).map(({ uid, displayName, email }) => getLane('assignee-' + uid, { type: 'assignee', title: displayName, assignee: { uid, displayName, email } }))
+			lane ??= getLane('assignee-none', { type: 'assigneeNone' })
 			break
 		}
 		default:
 			lane = getLane('all', { type: 'all' })
 		}
-		lane.columns[column].push(task)
+		for (const target of [lane, ...more]) {
+			target.columns[column].push(task)
+		}
 	}
 
 	let result = [...laneMap.values()]
@@ -352,7 +354,7 @@ export function collectionTaskProperties(collectionId, { allDay = false, me = nu
 	case 'current':
 		return { start: now.format('YYYY-MM-DDTHH:mm:ss') }
 	case 'assigned':
-		return { tbAssignee: me }
+		return { tbAssignees: me ? [me] : [] }
 	case 'waiting':
 		return { tbWaitDays: 7 }
 	case 'followup':

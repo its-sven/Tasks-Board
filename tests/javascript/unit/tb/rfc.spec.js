@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 Sven Würth
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import { partstatFor, readAssignee, syncAssigneePartstat, writeAssignee } from '../../../../src/tb/assignee.js'
+import { partstatFor, readAssignees, syncAssigneePartstat, writeAssignees } from '../../../../src/tb/assignee.js'
 import { linkIndex, readDependsOn, readLinks, writeDependsOn } from '../../../../src/tb/dependencies.js'
 import { applyProgress } from '../../../../src/tb/progress.js'
 import { isFailed, isNotStarted } from '../../../../src/tb/status.js'
@@ -84,7 +84,7 @@ describe('RFC 5545 - PARTSTAT of the assigned person', () => {
 
 		const calendar = makeCalendar('rfc-partstat')
 		const task = makeTask(calendar, { uid: 'assigned', status: 'IN-PROCESS' })
-		writeAssignee(task.vtodo, anna, 'boss')
+		writeAssignees(task.vtodo, [anna], 'boss')
 		expect(unfold(task.vtodo.toString())).toContain('PARTSTAT=IN-PROCESS')
 
 		task.complete = 100
@@ -93,7 +93,7 @@ describe('RFC 5545 - PARTSTAT of the assigned person', () => {
 		expect(unfold(task.vtodo.toString())).toContain('PARTSTAT=NEEDS-ACTION')
 		task.status = 'CANCELLED'
 		expect(unfold(task.vtodo.toString())).toContain('PARTSTAT=NEEDS-ACTION')
-		expect(readAssignee(task.vtodo).uid).toBe('anna')
+		expect(readAssignees(task.vtodo)[0].uid).toBe('anna')
 	})
 
 	it('keeps an answer from another app while the task is not started', () => {

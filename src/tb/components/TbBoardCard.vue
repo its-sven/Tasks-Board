@@ -31,10 +31,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				class="tb-chip tb-chip--priority"
 				:class="'tb-chip--' + priorityGroup"
 				:title="tbt('Priority {priority}', { priority: task.priority })">P{{ task.priority }}</span>
-			<TbAvatar v-if="showAssignee"
+			<TbAvatars v-if="showAssignee"
 				class="tb-card__assignee"
 				data-tb-preview="assignee"
-				:person="task._tbAssignee"
+				:people="task._tbAssignees"
 				:size="22" />
 		</div>
 
@@ -135,7 +135,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<span v-if="subtaskCountOf(subtask)" class="tb-card__subcount" :title="tbt('{done} of {total} subtasks done', subtaskCountOf(subtask))">
 					{{ subtaskCountOf(subtask).done }}/{{ subtaskCountOf(subtask).total }}
 				</span>
-				<TbAvatar v-if="showSubAssignee(subtask)" :person="subtask._tbAssignee" :size="18" />
+				<TbAvatars v-if="showSubAssignee(subtask)" :people="subtask._tbAssignees" :size="18" />
 			</li>
 		</ul>
 	</li>
@@ -154,7 +154,7 @@ import { hoverTitleMixin } from '../hover.js'
 import { countTaskItems, noteExcerpt } from '../markdown.js'
 import { isTaskReadOnly } from '../store/board.js'
 import { isFailed } from '../status.js'
-import TbAvatar from './TbAvatar.vue'
+import TbAvatars from './TbAvatars.vue'
 import TbCommentLine from './TbCommentLine.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
 import TbFailedBadge from './TbFailedBadge.vue'
@@ -162,7 +162,7 @@ import { handleSelectClick } from '../store/selection.js'
 
 import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 
-import { assigneeOf } from '../assignee.js'
+import { assigneesOf, peopleKey } from '../assignee.js'
 import { sort as tbSort } from '../sort.js'
 
 import CalendarClock from 'vue-material-design-icons/CalendarClock.vue'
@@ -181,7 +181,7 @@ export default {
 		FileTreeOutline,
 		FormatListChecks,
 		NcProgressBar,
-		TbAvatar,
+		TbAvatars,
 		TbCommentLine,
 		TbDependencyBadge,
 		TbFailedBadge,
@@ -347,8 +347,8 @@ export default {
 		 * @return {boolean}
 		 */
 		showSubAssignee(subtask) {
-			const own = assigneeOf(subtask)
-			return !!own && own.uid !== assigneeOf(this.task)?.uid
+			const own = assigneesOf(subtask)
+			return own.length > 0 && peopleKey(own) !== peopleKey(assigneesOf(this.task))
 		},
 		open($event) {
 			if ($event.target.closest('.tb-card__checkbox, .tb-card__subtoggle, .tb-card__subtasks')) {

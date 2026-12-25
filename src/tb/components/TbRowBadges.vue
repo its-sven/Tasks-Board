@@ -20,7 +20,7 @@ assigned person.
 	<TbCommentBadge :task="task" @open="showComments" />
 	<TbFollowUpBadge :task="task" class="no-nav" />
 	<TbDependencyBadge :task="task" />
-	<TbAvatar :person="task._tbAssignee" class="tb-row-avatar" data-tb-preview="assignee" />
+	<TbAvatars :people="task._tbAssignees" class="tb-row-avatar" data-tb-preview="assignee" />
 </template>
 
 <script>
@@ -28,7 +28,7 @@ import { hoverTitleMixin } from '../hover.js'
 import { tbt } from '../l10n.js'
 import { subtaskCount } from '../progress.js'
 import { openComments } from '../route.js'
-import TbAvatar from './TbAvatar.vue'
+import TbAvatars from './TbAvatars.vue'
 import TbCommentBadge from './TbCommentBadge.vue'
 import TbDependencyBadge from './TbDependencyBadge.vue'
 import TbFailedBadge from './TbFailedBadge.vue'
@@ -40,7 +40,7 @@ export default {
 	name: 'TbRowBadges',
 	components: {
 		FileTreeOutline,
-		TbAvatar,
+		TbAvatars,
 		TbCommentBadge,
 		TbDependencyBadge,
 		TbFailedBadge,
