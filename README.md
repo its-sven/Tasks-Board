@@ -161,6 +161,17 @@ The parts that come from the Tasks app are translated into many languages. The n
 
 Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the development setup, the code layout and how to take over updates from Nextcloud Tasks. Releases are built automatically, see [docs/RELEASING.md](docs/RELEASING.md). Security issues: please see [SECURITY.md](SECURITY.md).
 
+### Contributors
+
+Thank you to everyone who helps to build Tasks Board:
+
+<table>
+  <tr>
+    <td align="center"><a href="https://github.com/horizoncambodge"><img src="https://github.com/horizoncambodge.png?size=128" width="64" height="64" alt=""><br><b>@horizoncambodge</b></a></td>
+    <td>Assigning a task to several persons (<a href="https://github.com/its-sven/Tasks-Board/pull/6">#6</a>)<br>French translation (<a href="https://github.com/its-sven/Tasks-Board/pull/2">#2</a>, <a href="https://github.com/its-sven/Tasks-Board/pull/5">#5</a>)</td>
+  </tr>
+</table>
+
 ## Credits and license
 
 Tasks Board is a fork of [Nextcloud Tasks](https://github.com/nextcloud/tasks) by [Raimund Schlüßler](https://github.com/raimund-schluessler) [and many more](https://github.com/nextcloud/tasks/graphs/contributors). All changes compared to Nextcloud Tasks are listed in the [changelog](CHANGELOG.md).
