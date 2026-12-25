@@ -99,7 +99,7 @@ class AssignmentServiceTest extends TestCase {
 	 * @param string[]|null $persons Who is newly assigned
 	 * @return array{sent: string[], removed: string[]} User ids ('*': everyone)
 	 */
-	private function notify(string $actorId, string $type, array $assignees, ?array $persons = null): array {
+	private function notify(string $actorId, string $type, array $assignees, ?array $persons = null, array $off = []): array {
 		$attendees = '';
 		foreach ($assignees as $uid => $assignedBy) {
 			$attendees .= "ATTENDEE;X-NC-USERID=$uid;X-TASKS-BOARD-ASSIGNED-BY=$assignedBy:urn:x-nextcloud:user:$uid\r\n";
@@ -142,7 +142,7 @@ class AssignmentServiceTest extends TestCase {
 		$service->method('getTask')->willReturn($vtodo);
 		$service->method('getMemberIds')->willReturn(['olaf', 'max', 'anna', 'emma']);
 		$service->method('isMember')->willReturnCallback(fn (array $calendar, string $uid): bool => $uid !== 'stranger');
-		$service->method('wantsNotification')->willReturnCallback(fn (string $uid): bool => $uid !== 'emma');
+		$service->method('wantsNotification')->willReturnCallback(fn (string $uid, string $pref): bool => $uid !== 'emma' && !in_array("$uid:$pref", $off, true));
 		$service->notify($actorId, $type, 'work', 't1.ics', '', $persons);
 		return $log;
 	}
@@ -172,5 +172,13 @@ class AssignmentServiceTest extends TestCase {
 		$this->assertSame(['olaf', 'anna'], $log['sent']);
 		// Completed by whoever assigned it: only the notification goes away
 		$this->assertSame(['sent' => [], 'removed' => ['anna']], $this->notify('olaf', 'completed', ['anna' => 'olaf']));
+	}
+
+	public function testSharedCompletionCanBeTurnedOffPerRecipient(): void {
+		$persons = ['max' => 'olaf', 'anna' => 'olaf'];
+		$this->assertSame(['olaf', 'anna'], $this->notify('max', 'completed', $persons)['sent']);
+		$this->assertSame(['olaf'], $this->notify('max', 'completed', $persons, null, ['anna:notifyCompletedShared'])['sent']);
+		// The setting for tasks one assigned is a different one
+		$this->assertSame(['olaf', 'anna'], $this->notify('max', 'completed', $persons, null, ['anna:notifyCompleted', 'olaf:notifyCompletedShared'])['sent']);
 	}
 }
