@@ -209,7 +209,8 @@ export function tbAssignmentPlugin(store) {
 			const recipients = completedRecipients(task).filter(uid => uid !== me)
 			// Subtasks completed together with their main task: one notification for the main task is enough
 			const parent = task.related ? store.getters.getParentTask(task) : null
-			if (parent?.completed && recipients.every(uid => completedRecipients(parent).includes(uid))) {
+			// Without anyone to tell, the server still has to remove the notifications of this subtask
+			if (parent?.completed && recipients.length && recipients.every(uid => completedRecipients(parent).includes(uid))) {
 				return
 			}
 			requestNotification('completed', task)

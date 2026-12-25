@@ -88,15 +88,21 @@ describe('assignment - a task is completed', () => {
 	 * Completes a task as "me" and saves it
 	 *
 	 * @param {Array} people The assigned persons
+	 * @param {Array|null} parentPeople The persons of a completed main task (null: no main task)
 	 * @return {Promise<string[]>} Types of the requests to the server
 	 */
-	async function complete(people) {
+	async function complete(people, parentPeople = null) {
 		Requests.post.mockClear()
 		const task = makeTask(makeCalendar('work'), { uid: 't1' })
 		task._tbAssignees = writeAssignees(task.vtodo, people)
+		let parent = null
+		if (parentPeople) {
+			task.related = 'main'
+			parent = { completed: true, _tbAssignees: parentPeople }
+		}
 		const listeners = {}
 		tbAssignmentPlugin({
-			getters: { getParentTask: () => null },
+			getters: { getParentTask: () => parent },
 			subscribe: listener => { listeners.mutation = listener },
 			subscribeAction: ({ after }) => { listeners.after = after },
 		})
@@ -112,6 +118,16 @@ describe('assignment - a task is completed', () => {
 		expect(await complete([person('me', 'me'), person('anna', 'me')])).toEqual(['completed'])
 		// Nobody to tell, but the notification of the assigned person is obsolete
 		expect(await complete([person('anna', 'me')])).toEqual(['completed'])
+	})
+
+	it('leaves a subtask to the notification of its main task', async () => {
+		const shared = [person('me', 'boss'), person('anna', 'boss')]
+		expect(await complete(shared, shared)).toEqual([])
+	})
+
+	it('still reports a subtask with nobody to tell, so its old notifications are removed', async () => {
+		expect(await complete([person('anna', 'me')], [person('anna', 'me')])).toEqual(['completed'])
+		expect(await complete([person('anna', 'me')], [])).toEqual(['completed'])
 	})
 
 	it('stays quiet for tasks of my own', async () => {
