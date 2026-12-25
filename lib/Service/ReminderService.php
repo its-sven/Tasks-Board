@@ -24,8 +24,8 @@ use Sabre\VObject\Reader;
  * - due:      open tasks whose due date is today
  *
  * The notification goes to the assigned person, otherwise to the owner of the
- * list, at the earliest at 6 o'clock in the time zone of that person. Each task
- * is notified once per date. Template lists are skipped.
+ * list, at the earliest at 6 o'clock in the time zone of that person. Each person
+ * is notified once per task and date. Template lists are skipped.
  *
  * What a task holds for reminders (ReminderInfo) is kept in the distributed
  * cache per calendar object and ETag, so a task is only read again when it
@@ -286,8 +286,7 @@ class ReminderService {
 		}
 		$sent = 0;
 		foreach ($recipients ?: [$calendar['owner']] as $index => $recipient) {
-			// Every person has a mark of their own, the first one the mark of the task as in earlier versions
-			$sent += $this->remindPerson($row, $info, $calendar, $recipient, $index === 0 ? '' : '|' . $recipient, $memo, $canLimit, $taskSeconds);
+			$sent += $this->remindPerson($row, $info, $calendar, $recipient, $index === 0, $memo, $canLimit, $taskSeconds);
 		}
 		return $sent;
 	}
@@ -299,11 +298,11 @@ class ReminderService {
 	 * @param array $info As returned by ReminderInfo
 	 * @param array $calendar The list
 	 * @param string $recipient The person
-	 * @param string $markSuffix Added to the sent mark of the task
+	 * @param bool $first Whether this is the first person, who the marks of earlier versions belong to
 	 * @param array $memo Per-run cache, see remind()
 	 * @return int Number of notifications sent
 	 */
-	private function remindPerson(array $row, array $info, array $calendar, string $recipient, string $markSuffix, array &$memo, bool $canLimit, int $taskSeconds): int {
+	private function remindPerson(array $row, array $info, array $calendar, string $recipient, bool $first, array &$memo, bool $canLimit, int $taskSeconds): int {
 		$key = $calendar['id'] . '|' . $recipient;
 		$memo['template'][$key] ??= $this->isTemplateList($calendar, $recipient);
 		if ($memo['template'][$key]) {
@@ -330,14 +329,24 @@ class ReminderService {
 
 		$reminders = [];
 		if (($info['followUp'] ?? null) !== null) {
-			$reminders[] = ['followup', $calendar['id'] . ':' . $taskUid . $markSuffix, ReminderInfo::localDate($info['followUp'], $zone), 'notifyFollowUp'];
+			$reminders[] = ['followup', $calendar['id'] . ':' . $taskUid, ReminderInfo::localDate($info['followUp'], $zone), 'notifyFollowUp'];
 		}
 		if (($info['due'] ?? null) !== null) {
-			$reminders[] = ['due', 'due:' . $calendar['id'] . ':' . $taskUid . $markSuffix, ReminderInfo::localDate($info['due'], $zone), 'notifyDue'];
+			$reminders[] = ['due', 'due:' . $calendar['id'] . ':' . $taskUid, ReminderInfo::localDate($info['due'], $zone), 'notifyDue'];
 		}
 		$sent = 0;
-		foreach ($reminders as [$type, $mark, $date, $pref]) {
-			if ($date !== $today || ($this->marks[$mark] ?? '') === $date) {
+		foreach ($reminders as [$type, $taskMark, $date, $pref]) {
+			if ($date !== $today) {
+				continue;
+			}
+			// Every person has a mark of their own, so it stays with them when others are removed
+			$mark = $taskMark . '|' . $recipient;
+			// Earlier versions kept one mark per task: it was sent to the first person
+			if ($first && ($this->marks[$taskMark] ?? '') === $date) {
+				$this->marks[$mark] = $date;
+				unset($this->marks[$taskMark]);
+			}
+			if (($this->marks[$mark] ?? '') === $date) {
 				continue;
 			}
 			$key = $recipient . '|' . $pref;
