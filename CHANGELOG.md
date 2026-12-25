@@ -6,6 +6,10 @@
 - Notifications with several persons: each new person hears of the assignment, everyone hears of comments, follow-ups and due dates, and whoever assigned or shares the task hears once when it is completed
 - Grouped by person (board rows, list, timeline, dashboard) a task shows under each of its persons and counts once in the totals. On the board, drag a card to the row of another person: only the person it came from is replaced
 
+### Fixed
+- Reminders with several persons: removing the first person no longer makes the next one miss a reminder or get it a second time
+- Completing a subtask together with its main task also removes its old "assigned to you" notifications when nobody has to be told
+
 ### Notes
 - Tasks Board up to 1.8.0 shows only the first person of a task, and changing the person there removes the others. Update all installations before you assign several persons
 
