@@ -67,8 +67,12 @@ export function fieldDate(value, allDay = false, now = moment()) {
  * @return {boolean}
  */
 export function isOverdue(task, now = moment()) {
-	const due = task.dueMoment
-	if (task.closed || !due?.isValid()) {
+	if (task.closed) {
+		return false
+	}
+	// Without copying the moment: a copy has to check its validity again
+	const due = task._dueMoment ?? task.dueMoment
+	if (!due?.isValid()) {
 		return false
 	}
 	return task.allDay ? due.isBefore(now, 'day') : due.isBefore(now)

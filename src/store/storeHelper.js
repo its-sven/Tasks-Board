@@ -439,7 +439,9 @@ function sortByDate(taskA, taskB, date) {
 	if (taskA[date] === null && taskB[date] === null) {
 		return 0
 	}
-	return taskA[date + 'Moment'].diff(taskB[date + 'Moment'])
+	// Compare the stored moments: the getters return a copy on every comparison
+	const key = '_' + date + 'Moment'
+	return (taskA[key] ?? taskA[date + 'Moment']).valueOf() - (taskB[key] ?? taskB[date + 'Moment']).valueOf()
 }
 
 /**

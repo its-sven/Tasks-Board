@@ -149,12 +149,13 @@ export function filterTasks(tasks, { calendars = [], project = null, people = []
  *
  * @param {Array} tasks The tasks
  * @param {moment} now The current time
+ * @param {Function} [stateOf] Work state of a task, if already known
  * @return {object} { inProgress, waiting, open, overdue, done, cancelled }
  */
-export function countStates(tasks, now = moment()) {
+export function countStates(tasks, now = moment(), stateOf = task => workState(task, now)) {
 	const counts = { inProgress: 0, waiting: 0, open: 0, overdue: 0, done: 0, cancelled: 0 }
 	for (const task of tasks) {
-		counts[workState(task, now)]++
+		counts[stateOf(task)]++
 	}
 	return counts
 }
@@ -164,10 +165,11 @@ export function countStates(tasks, now = moment()) {
  *
  * @param {Array} tasks The tasks
  * @param {moment} now The current time
+ * @param {Function} [stateOf] Work state of a task, if already known
  * @return {object}
  */
-export function summary(tasks, now = moment()) {
-	const counts = countStates(tasks, now)
+export function summary(tasks, now = moment(), stateOf = undefined) {
+	const counts = countStates(tasks, now, stateOf)
 	const weekStart = now.clone().startOf('isoWeek')
 	const monthAgo = now.clone().subtract(30, 'days').startOf('day')
 	let doneThisWeek = 0
@@ -215,9 +217,10 @@ export function summary(tasks, now = moment()) {
  * @param {object} options Destructuring object
  * @param {moment} options.now The current time
  * @param {number} options.limit Groups shown, the rest is folded into "other"
+ * @param {Function} [options.stateOf] Work state of a task, if already known
  * @return {Array<{key: string, label: string, color: (string|null), counts: object, total: number}>}
  */
-export function breakdown(tasks, dimension, { now = moment(), limit = 8 } = {}) {
+export function breakdown(tasks, dimension, { now = moment(), limit = 8, stateOf = task => workState(task, now) } = {}) {
 	const groups = new Map()
 	const add = (key, label, color, state) => {
 		if (!groups.has(key)) {
@@ -228,7 +231,7 @@ export function breakdown(tasks, dimension, { now = moment(), limit = 8 } = {}) 
 		group.total++
 	}
 	for (const task of tasks) {
-		const state = workState(task, now)
+		const state = stateOf(task)
 		if (!WORK_STATES.includes(state)) {
 			continue
 		}
@@ -296,24 +299,25 @@ export function breakdown(tasks, dimension, { now = moment(), limit = 8 } = {}) 
  *
  * @param {Array} tasks The tasks
  * @param {moment} now The current time
+ * @param {Function} [stateOf] Work state of a task, if already known
  * @return {{overdue: Array, followUps: Array, nextFollowUps: Array, unassigned: Array, stale: Array}}
  */
-export function attention(tasks, now = moment()) {
+export function attention(tasks, now = moment(), stateOf = task => workState(task, now)) {
 	const open = tasks.filter(task => !task.closed)
 	const nextUntil = now.clone().add(NEXT_FOLLOW_UP_DAYS, 'days')
 	const staleBefore = now.clone().subtract(STALE_DAYS, 'days')
 	const byPriority = (a, b) => (+a.priority || 10) - (+b.priority || 10) || a.summary.localeCompare(b.summary)
 	return {
-		overdue: open.filter(task => workState(task, now) === 'overdue')
+		overdue: open.filter(task => stateOf(task) === 'overdue')
 			.sort((a, b) => a.dueMoment.valueOf() - b.dueMoment.valueOf()),
 		followUps: open.filter(task => isFollowUpDue(task, now))
 			.sort((a, b) => (followUpDate(a, now)?.valueOf() ?? 0) - (followUpDate(b, now)?.valueOf() ?? 0)),
 		nextFollowUps: open.filter(task => followUpState(task, now) === 'pending' && !followUpDate(task, now).isAfter(nextUntil, 'day'))
 			.sort((a, b) => followUpDate(a, now).valueOf() - followUpDate(b, now).valueOf() || a.summary.localeCompare(b.summary)),
-		unassigned: open.filter(task => !assigneesOf(task).length && workState(task, now) !== 'waiting')
+		unassigned: open.filter(task => !assigneesOf(task).length && stateOf(task) !== 'waiting')
 			.sort(byPriority),
 		stale: open.filter(task => priorityGroup(task) === 'high'
-			&& workState(task, now) !== 'waiting'
+			&& stateOf(task) !== 'waiting'
 			&& task.modifiedMoment?.isValid() && task.modifiedMoment.isBefore(staleBefore))
 			.sort((a, b) => a.modifiedMoment.valueOf() - b.modifiedMoment.valueOf()),
 	}

@@ -313,7 +313,8 @@ export default {
 				// Cards stay in their row, except from one person to another
 				group: 'tb-board-' + (this.lanes === 'assignee' ? 'assignee' : lane.key),
 				sort: this.manualOrder && MANUAL_COLUMNS.includes(column),
-				animation: 150,
+				// SortableJS measures every card of the column on each move to animate
+				animation: this.tasks.length > 200 ? 0 : 150,
 				delay: 300,
 				delayOnTouchOnly: true,
 				touchStartThreshold: 3,

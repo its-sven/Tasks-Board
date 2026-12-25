@@ -11,6 +11,11 @@
 - Grouped by person (board rows, list, timeline, dashboard) a task shows under each of its persons and counts once in the totals. On the board, drag a card to the row of another person: only the person it came from is replaced
 - Notification setting to turn off "someone else completed a task that is also assigned to me" (on by default)
 
+### Performance
+- Boards with more than 200 tasks: dragging a card no longer freezes the page. On such boards cards move without animation
+- The dashboard with thousands of tasks opens in about half the time
+- Opening the app, the table, the board and ticking off a task are a little faster
+
 ### Fixed
 - Selecting a range with Shift while grouped by person no longer selects tasks outside of the range
 - Reminders with several persons: removing the first person no longer makes the next one miss a reminder or get it a second time

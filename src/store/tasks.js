@@ -175,12 +175,11 @@ const getters = {
 		 */
 		(taskUid) => {
 			// We have to search in all calendars
-			let task
+			// The tasks of a list are keyed by UID: a lookup per list, not a search
 			for (const calendar of getters.getTaskCalendars) {
-				task = Object.values(calendar.tasks).find(task => {
-					return task.uid === taskUid
-				})
-				if (task) return task
+				// Plain access, not Object.hasOwn: Vue also tracks a missing key this way
+				const task = calendar.tasks[taskUid]
+				if (task && task.uid === taskUid) return task
 			}
 			return null
 		},
