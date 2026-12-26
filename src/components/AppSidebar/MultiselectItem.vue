@@ -169,7 +169,6 @@ export default {
 			}
 
 			&__dropdown-option {
-				margin-left: -1px;
 				margin:  0;
 				padding: 0;
 				border: none;

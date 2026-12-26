@@ -227,7 +227,7 @@ $blue: #4271a6;
 					display: flex;
 					flex-grow: 1;
 					flex-wrap: wrap;
-					grid-gap: var(--default-grid-baseline);
+					gap: var(--default-grid-baseline);
 
 					.vue-date-time-picker__wrapper {
 						width: auto;

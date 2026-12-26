@@ -157,7 +157,7 @@ export default {
 	line-height: 26px;
 	min-height: 140px;
 	height: 100%;
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 
 	.content__note {
 		width: 100%;
@@ -197,7 +197,7 @@ export default {
 					line-height: 26px;
 					padding: 0 !important;
 					white-space: pre-wrap;
-					word-wrap: break-word;
+					overflow-wrap: break-word;
 				}
 
 				textarea {
@@ -237,7 +237,6 @@ export default {
 
 	* {
 		white-space: normal;
-		word-wrap: break-word;
 		overflow-wrap: break-word;
 	}
 

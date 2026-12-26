@@ -245,7 +245,7 @@ export default {
 $breakpoint-mobile: 1024px;
 
 .header {
-	padding: calc(2* var(--default-grid-baseline));
+	padding: calc(2 * var(--default-grid-baseline));
 	padding-left: calc(4 * var(--default-grid-baseline) + var(--default-clickable-area)); // leave space for the app-nav-toggle
 	position: sticky;
 	background-color: var(--color-background-dark);
