@@ -28,11 +28,18 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 <template>
 	<div class="colorpicker">
 		<ul class="colorpicker__list">
+			<!-- Tasks Board: the colours can be picked with the keyboard -->
 			<li v-for="color in colors"
 				:key="color"
 				:class="{ selected: (color===selectedColor) }"
 				:style="{'background-color': color}"
-				@click="pick(color)" />
+				tabindex="0"
+				role="button"
+				:aria-label="`${tbt('Color')} ${color}`"
+				:aria-pressed="color === selectedColor ? 'true' : 'false'"
+				@click="pick(color)"
+				@keydown.enter.prevent.stop="pick(color)"
+				@keydown.space.prevent.stop="pick(color)" />
 			<li v-if="!supportsColorPicker"
 				:style="{'background-color': random}"
 				@click="randomizeColour">
@@ -52,6 +59,9 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 </template>
 
 <script>
+// Tasks Board: translated names of the colour buttons
+import { tbt } from '../../tb/l10n.js'
+
 import Eyedropper from 'vue-material-design-icons/Eyedropper.vue'
 
 export default {
@@ -82,6 +92,7 @@ export default {
 		}
 	},
 	methods: {
+		tbt,
 		supportsColorPicker() {
 			const inputElement = document.createElement('input')
 			inputElement.setAttribute('type', 'color')
@@ -212,6 +223,13 @@ export default {
 
 			&.selected {
 				border: 1px solid black;
+			}
+
+			// Tasks Board: visible keyboard focus
+			&:focus-visible {
+				outline: 2px solid var(--color-main-text);
+				outline-offset: -2px;
+				box-shadow: inset 0 0 0 4px var(--color-main-background);
 			}
 		}
 	}

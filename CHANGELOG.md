@@ -7,6 +7,7 @@
 
 ### Fixed
 - New list for a group: you now get a message when Nextcloud did not actually share the list or did not grant write access, instead of a success message
+- The list colours can be picked with the keyboard
 
 ## 1.9.0 - 2026-12-25
 
