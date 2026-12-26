@@ -90,4 +90,24 @@ describe('AppSidebar.vue', () => {
 		actual = wrapper.vm.newCompletedDate
 		expect(actual.getTime()).toBe(expected.getTime())
 	})
+
+	it('Searches a task that is not loaded in all lists, if the route has no list', async () => {
+		const [first, second] = [{ id: 'list-1', displayName: '1' }, { id: 'list-2', displayName: '2' }]
+		const search = async params => {
+			const searched = []
+			await AppSidebar.methods.loadTask.call({
+				task: undefined,
+				$route: { params: { taskId: 'done.ics', ...params } },
+				calendar: first,
+				calendars: [first, second],
+				getTaskByUri: async ({ calendar }) => {
+					searched.push(calendar.id)
+					return calendar === second ? {} : null
+				},
+			})
+			return searched
+		}
+		expect(await search({ collectionId: 'all' })).toEqual(['list-1', 'list-2'])
+		expect(await search({ calendarId: 'list-1' })).toEqual(['list-1'])
+	})
 })
