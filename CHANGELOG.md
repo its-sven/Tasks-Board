@@ -1,3 +1,11 @@
+## Unreleased
+
+### Added
+- New list for a group or a team: the search in the navigation now finds Nextcloud Teams next to groups, marked with their own icon and name. The list is created, shared and, if you like, made editable in one step. Without the Teams app everything stays as before
+
+### Fixed
+- New list for a group: you now get a message when Nextcloud did not actually share the list or did not grant write access, instead of a success message
+
 ## 1.9.0 - 2026-12-25
 
 ### Thanks

@@ -105,8 +105,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					</div>
 				</li>
 			</NcAppNavigationItem>
-			<!-- Tasks Board: new list that is shared with a group right away -->
-			<NcAppNavigationItem :name="tbt('Add list for a group…')"
+			<!-- Tasks Board: new list that is shared with a group or team right away -->
+			<NcAppNavigationItem :name="tbTeams ? tbt('Add list for a group or team…') : tbt('Add list for a group…')"
 				class="collection reactive tb-nav-group-list"
 				@click="tbGroupDialog = true">
 				<template #icon>
@@ -133,6 +133,7 @@ import TbGroupListDialog from '../tb/components/TbGroupListDialog.vue'
 import TbHiddenLists from '../tb/components/TbHiddenLists.vue'
 import TbNavResizer from '../tb/components/TbNavResizer.vue'
 import { countCollections } from '../tb/counts.js'
+import { teamsAvailable } from '../tb/groups.js'
 import { tbt } from '../tb/l10n.js'
 import { moveEntry } from '../tb/navigation.js'
 import { nowMixin } from '../tb/now.js'
@@ -207,6 +208,8 @@ export default {
 			newCalendarName: '',
 			selectedColor: '',
 			tbGroupDialog: false,
+			// Tasks Board: without the Teams app only groups are offered
+			tbTeams: teamsAvailable(),
 		}
 	},
 	computed: {
