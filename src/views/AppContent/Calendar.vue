@@ -30,6 +30,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					:calendar-id="calendarId"
 					:disabled="calendar.readOnly"
 					collection-id="uncompleted" />
+				<TbEmptyHint :calendars="[calendar]" :tasks="tbShownTasks" />
 				<NcButton v-if="closedCount(calendarId)"
 					alignment="center-reverse"
 					variant="tertiary"
@@ -58,6 +59,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import HeaderBar from '../../components/HeaderBar.vue'
 import DeleteCompletedModal from '../../components/DeleteCompletedModal.vue'
 import TaskDragContainer from '../../components/TaskDragContainer.vue'
+import TbEmptyHint from '../../tb/components/TbEmptyHint.vue'
 import './task-list.scss'
 
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -73,6 +75,7 @@ export default {
 	components: {
 		HeaderBar,
 		TaskDragContainer,
+		TbEmptyHint,
 		DeleteCompletedModal,
 		NcButton,
 		ChevronDown,
@@ -99,6 +102,15 @@ export default {
 			set(value) {
 				this.$store.dispatch('setSetting', { type: 'showHidden', value })
 			},
+		},
+		/**
+		 * Tasks Board: the main tasks on the page, for the hint of an empty list
+		 *
+		 * @return {Array} The tasks
+		 */
+		tbShownTasks() {
+			const open = this.openRootTasks(this.calendar.tasks)
+			return this.showHidden ? open.concat(this.closedRootTasks(this.calendar.tasks)) : open
 		},
 		/**
 		 * Returns the string for closed tasks

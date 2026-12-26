@@ -46,6 +46,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					collection-string="week"
 					collection-id="week" />
 			</div>
+			<TbEmptyHint :calendars="$store.getters.getSortedCalendars" :tasks="tbShownTasks" collection-id="week" />
 		</div>
 	</div>
 </template>
@@ -53,6 +54,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 <script>
 import HeaderBar from '../../components/HeaderBar.vue'
 import TaskDragContainer from '../../components/TaskDragContainer.vue'
+import TbEmptyHint from '../../tb/components/TbEmptyHint.vue'
 import { isTaskInList } from '../../store/storeHelper.js'
 import { closedTasksOfCollection, RECENTLY_CLOSED_DAYS } from '../../tb/board.js'
 import { tbt } from '../../tb/l10n.js'
@@ -67,6 +69,7 @@ export default {
 	components: {
 		HeaderBar,
 		TaskDragContainer,
+		TbEmptyHint,
 	},
 	computed: {
 		...mapGetters({
@@ -84,6 +87,11 @@ export default {
 				return []
 			}
 			return this.$store.getters.getSortedCalendars.flatMap(calendar => closedTasksOfCollection(calendar, 'week'))
+		},
+
+		/** Tasks Board: the tasks on the page, for the hint of an empty week */
+		tbShownTasks() {
+			return this.days.flatMap(day => day.tasks).concat(this.tbClosedTasks)
 		},
 
 		tbRecentDays() {

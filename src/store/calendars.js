@@ -58,6 +58,8 @@ const calendarModel = {
 	supportsEvents: true,
 	supportsTasks: true,
 	loadedCompleted: false,
+	// Tasks Board: whether the open tasks have arrived
+	tbTasksLoaded: false,
 	// Whether or not the calendar is shared with me
 	isSharedWithMe: false,
 	// Whether or not the calendar can be shared by me
@@ -128,6 +130,7 @@ export function Calendar(calendar, currentUserPrincipal) {
 		supportsEvents: calendar.components.includes('VEVENT'),
 		supportsTasks: calendar.components.includes('VTODO'),
 		loadedCompleted: false,
+		tbTasksLoaded: false,
 		isSharedWithMe,
 		canBeShared: calendar.isShareable(),
 	}
@@ -692,6 +695,8 @@ const actions = {
 		const response = await client.calendarHomes[0].createCalendarCollection(displayName, color, ['VTODO'])
 		if (response) {
 			const calendar = Calendar(response, context.getters.getCurrentUserPrincipal)
+			// Tasks Board: a new list has no tasks to wait for
+			calendar.tbTasksLoaded = true
 			context.commit('addCalendar', calendar)
 			return calendar
 		}
@@ -913,6 +918,10 @@ const actions = {
 
 				context.commit('appendTasksToCalendar', { calendar, tasks })
 				context.commit('appendTasks', tasks)
+				// Tasks Board: from now on an empty list is really empty
+				if (!completed && !related) {
+					calendar.tbTasksLoaded = true
+				}
 				return tasks
 			}
 		} catch (error) {
