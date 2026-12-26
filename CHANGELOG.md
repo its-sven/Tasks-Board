@@ -1,3 +1,8 @@
+## Unreleased
+
+### Added
+- Lists shared with a Nextcloud team: members of the team can be assigned and mentioned and get notifications and reminders, like members of a group
+
 ## 1.9.0 - 2026-12-25
 
 ### Thanks

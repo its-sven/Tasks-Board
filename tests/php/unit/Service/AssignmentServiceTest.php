@@ -7,9 +7,14 @@
 namespace OCA\TasksBoard\Tests\Unit\Service;
 
 use OCA\TasksBoard\Service\AssignmentService;
+use OCA\TasksBoard\Service\TeamService;
+use OCP\DB\IResult;
+use OCP\DB\QueryBuilder\IExpressionBuilder;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Notification\IManager;
 use OCP\Notification\INotification;
@@ -28,6 +33,70 @@ class AssignmentServiceTest extends TestCase {
 		$this->assertSame(['anna' => true, 'max m' => true], $shares['users']);
 		$this->assertSame(['olaf' => true], $shares['unshared']);
 		$this->assertSame(['team'], $shares['groups']);
+		$this->assertSame(['x'], $shares['teams']);
+	}
+
+	public function testTeamMembersHaveAccess(): void {
+		$rows = [['principaluri' => 'principals/circles/t1', 'access' => 3]];
+		$service = $this->shared($rows, ['max' => ['t1'], 'anna' => ['t2']]);
+		$calendar = ['id' => 7, 'owner' => 'olaf'];
+		$this->assertTrue($service->isMember($calendar, 'max'));
+		// In another team, or left the team
+		$this->assertFalse($service->isMember($calendar, 'anna'));
+		$this->assertFalse($service->isMember($calendar, 'left'));
+		$this->assertSame(['olaf', 'max'], $service->getMemberIds($calendar));
+	}
+
+	public function testRemovingTheTeamShareForOneselfEndsTheAccess(): void {
+		$rows = [
+			['principaluri' => 'principals/circles/t1', 'access' => 3],
+			['principaluri' => 'principals/users/max', 'access' => 5],
+		];
+		$service = $this->shared($rows, ['max' => ['t1'], 'anna' => ['t1']]);
+		$calendar = ['id' => 7, 'owner' => 'olaf'];
+		$this->assertFalse($service->isMember($calendar, 'max'));
+		$this->assertSame(['olaf', 'anna'], $service->getMemberIds($calendar));
+	}
+
+	public function testListsWithoutATeamShareDoNotAskForTeams(): void {
+		$teams = $this->createMock(TeamService::class);
+		$teams->expects($this->never())->method('getTeamIds');
+		$teams->expects($this->never())->method('getUserIds');
+		$service = $this->shared([['principaluri' => 'principals/users/anna', 'access' => 3]], [], $teams);
+		$this->assertFalse($service->isMember(['id' => 7, 'owner' => 'olaf'], 'max'));
+		$this->assertSame(['olaf', 'anna'], $service->getMemberIds(['id' => 7, 'owner' => 'olaf']));
+	}
+
+	/**
+	 * A service with these shares of the list; every user exists and is enabled
+	 *
+	 * @param array[] $rows Rows of oc_dav_shares
+	 * @param array<string, string[]> $teamsOf User id => teams, "left" is still in the member list
+	 */
+	private function shared(array $rows, array $teamsOf, ?TeamService $teams = null): AssignmentService {
+		$result = $this->createMock(IResult::class);
+		$result->method('fetchAll')->willReturn($rows);
+		$query = $this->createMock(IQueryBuilder::class);
+		foreach (['select', 'from', 'where', 'andWhere'] as $method) {
+			$query->method($method)->willReturnSelf();
+		}
+		$query->method('executeQuery')->willReturn($result);
+		$query->method('expr')->willReturn($this->createMock(IExpressionBuilder::class));
+		$db = $this->createMock(IDBConnection::class);
+		$db->method('getQueryBuilder')->willReturn($query);
+		$users = $this->createMock(IUserManager::class);
+		$users->method('get')->willReturnCallback(function (string $uid) {
+			$user = $this->createMock(IUser::class);
+			$user->method('getUID')->willReturn($uid);
+			$user->method('isEnabled')->willReturn(true);
+			return $user;
+		});
+		if ($teams === null) {
+			$teams = $this->createMock(TeamService::class);
+			$teams->method('getUserIds')->willReturn([...array_keys($teamsOf), 'left']);
+			$teams->method('getTeamIds')->willReturnCallback(fn (IUser $user): array => $teamsOf[$user->getUID()] ?? []);
+		}
+		return new AssignmentService($db, $users, $this->createMock(IGroupManager::class), $this->createMock(IConfig::class), $this->createMock(IManager::class), $teams);
 	}
 
 	public function testObjectIdFitsInto64Characters(): void {
@@ -203,6 +272,7 @@ class AssignmentServiceTest extends TestCase {
 				$this->createMock(IGroupManager::class),
 				$this->createMock(IConfig::class),
 				$manager,
+				$this->createMock(TeamService::class),
 			])
 			->onlyMethods(['resolveCalendar', 'getTask', 'getMemberIds', 'isMember', 'wantsNotification'])
 			->getMock();
