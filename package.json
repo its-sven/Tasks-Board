@@ -15,8 +15,8 @@
     "watch": "vite build --mode development --watch",
     "lint": "eslint --ext .js,.vue src tests",
     "lint:fix": "eslint --ext .js,.vue src tests --fix",
-    "stylelint": "stylelint 'css/**/*.scss'",
-    "stylelint:fix": "stylelint 'css/**/*.scss' --fix",
+    "stylelint": "stylelint 'src/**/*.{scss,vue,css}'",
+    "stylelint:fix": "stylelint 'src/**/*.{scss,vue,css}' --fix",
     "test": "vitest run"
   },
   "repository": {

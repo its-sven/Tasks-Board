@@ -142,7 +142,7 @@ appstore: clean build-js-production
 	--exclude=/phpunit.xml \
 	--exclude=/phpunit.integration.xml \
 	--exclude=/README.md \
-	--exclude=/stylelint.config.js \
+	--exclude=/stylelint.config.cjs \
 	--exclude=/vite.config.mjs \
 	--exclude=/build \
 	--exclude=/coverage \
