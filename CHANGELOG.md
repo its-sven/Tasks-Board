@@ -1,3 +1,8 @@
+## Unreleased
+
+### Fixed
+- Completed tasks of every list can be opened from collections, not only those of the default list
+
 ## 1.9.0 - 2026-12-25
 
 ### Thanks
