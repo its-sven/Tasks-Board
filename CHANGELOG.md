@@ -1,4 +1,4 @@
-## Unreleased
+## 1.10.0 - 2026-12-26
 
 ### Thanks
 - A big thank you to [@horizoncambodge](https://github.com/horizoncambodge) for making notes and completed tasks work better: links and underscores in notes ([#18](https://github.com/its-sven/Tasks-Board/pull/18)), completed tasks of every list opening from collections ([#19](https://github.com/its-sven/Tasks-Board/pull/19)) and links in notes opening in a new tab ([#20](https://github.com/its-sven/Tasks-Board/pull/20)). Thank you once again!
