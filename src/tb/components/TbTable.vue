@@ -935,9 +935,12 @@ export default {
 			background-color: var(--tb-card-bg, var(--color-main-background));
 		}
 
+		// Read-only: plain text, not the grey box of a disabled button
 		&:disabled {
 			cursor: default;
 			opacity: 1;
+			border-color: transparent;
+			background-color: transparent;
 		}
 	}
 

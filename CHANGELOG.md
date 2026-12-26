@@ -13,6 +13,7 @@
 - Phones: messages are no longer cut off at the right edge while the navigation is open
 - Long tag names on board cards and in the table end with "…" instead of being cut off
 - Read-only tasks no longer show dropdown arrows for the list and the tags in the sidebar
+- Read-only tasks show plain values in the table instead of grey boxes
 
 ## 1.9.0 - 2026-12-25
 
