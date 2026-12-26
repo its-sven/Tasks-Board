@@ -1721,6 +1721,14 @@ body[data-tb-list-style='rows'] .app-tasks_board .app-content .task-list .groupe
 	height: var(--default-clickable-area);
 }
 
+// @nextcloud/dialogs puts the messages beside an open navigation. On narrow
+// screens the navigation lies over the page, so they ran out of the screen
+@media only screen and (max-width: $breakpoint-mobile) {
+	div[class*='toastContainer_navOpen'] {
+		left: var(--body-container-margin);
+	}
+}
+
 // Keyboard focus on a task row (shortcuts ↑/↓, J/K)
 .app-tasks_board .app-content .task-item__body:focus-visible {
 	outline: 2px solid var(--color-primary-element);
