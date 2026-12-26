@@ -1,3 +1,10 @@
+## Unreleased
+
+### Fixed
+- Links in notes show without angle brackets on the cards of the board
+- Underscores in links and file names stay visible on the cards of the board
+- Links in notes open the right address if another editor put a backslash before an underscore
+
 ## 1.9.0 - 2026-12-25
 
 ### Thanks

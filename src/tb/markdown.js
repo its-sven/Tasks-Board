@@ -34,6 +34,19 @@ export function getRenderer() {
 			.use(emoji)
 			.use(Mila, { attrs: { target: '_blank', rel: 'nofollow noopener noreferrer' } })
 			.use(Mitl, { enabled: true })
+		// Other editors (Nextcloud Text for example) may write https://example.com/_a as https://example.com/\_a:
+		// the backslash only escapes the character after it and is not part of the address
+		renderer.core.ruler.after('linkify', 'tb_escaped_links', state => {
+			for (const { children } of state.tokens) {
+				children?.forEach((token, index) => {
+					if (token.type === 'link_open' && token.markup === 'linkify') {
+						token.attrSet('href', token.attrGet('href').replace(/%5C(?=[_*~]|%(?:5B|5D|60|7E))/gi, ''))
+						const label = children[index + 1]
+						label.content = label.content.replace(/\\(?=[_*~[\]`])/g, '')
+					}
+				})
+			}
+		})
 		// Source lines of each block, for editing where the note was tapped
 		renderer.core.ruler.push('tb_source_lines', state => {
 			if (!state.env.lines) {
@@ -144,6 +157,24 @@ export function toggleTaskItem(text, index, checked = null) {
 	return text.slice(0, item.offset) + (state ? '[x]' : '[ ]') + text.slice(item.offset + 3)
 }
 
+/** A character with a backslash before it, as Nextcloud Text writes it: \_ */
+const ESCAPED = /\\([!-/:-@[-`{-~])/g
+
+/**
+ * What plainLines() removes within a line. Kept are the parts in groups:
+ * 1. links as <https://…> or <name@example.com>, written by Nextcloud Text for example
+ * 2. other web addresses, without the marks and punctuation after them
+ * 3. escaped characters
+ * An underscore within a word (my_file.pdf) is no mark and stays, too.
+ */
+const INLINE_SYNTAX = new RegExp([
+	/<([a-z][a-z0-9+.-]+:[^\s<>]+|[^\s<>@]+@[^\s<>@]+)>/,
+	/(https?:\/\/[^\s<>]*[^\s<>*_~`.,;:!?])/,
+	/\\([!-/:-@[-`{-~])/,
+	/~~|\*+|`/,
+	/(?<![\p{L}\p{N}_])_+|_+(?![\p{L}\p{N}_])/,
+].map(part => part.source).join('|'), 'giu')
+
 /**
  * The lines of a markdown text as plain text (without markdown syntax and empty lines)
  *
@@ -161,7 +192,7 @@ export function plainLines(text) {
 			.replace(/^\|?[\s:-]+\|[\s|:-]*$/, '')
 			.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
 			.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-			.replace(/(\*\*|__|~~|\*|_|`)/g, '')
+			.replace(INLINE_SYNTAX, (match, link, url, escaped) => link ?? url?.replace(ESCAPED, '$1') ?? escaped ?? '')
 			.replace(/\|/g, ' ')
 			.trim())
 		.filter(line => line && !/^[-*_]{3,}$/.test(line))

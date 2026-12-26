@@ -49,6 +49,34 @@ describe('markdown - excerpt', () => {
 		expect(noteExcerpt('## Titel\n- [ ] **Wichtig** mit [Link](https://x)\n\n---\n`code`')).toBe('Titel · Wichtig mit Link · code')
 		expect(noteExcerpt('a'.repeat(200), 20)).toHaveLength(20)
 	})
+
+	it('shows links in angle brackets without the brackets', () => {
+		expect(noteExcerpt('Siehe <https://example.com/a?b=1> und <name@example.com>')).toBe('Siehe https://example.com/a?b=1 und name@example.com')
+		// Everything else in angle brackets stays
+		expect(noteExcerpt('a < b und c > d, <Name>')).toBe('a < b und c > d, <Name>')
+	})
+
+	it('opens the right address if the editor escaped a part of it', () => {
+		const html = renderNote('Siehe https://example.com/my_page/\\_a/\\~b?c=\\_d.')
+		expect(html).toContain('href="https://example.com/my_page/_a/~b?c=_d"')
+		expect(html).toContain('>https://example.com/my_page/_a/~b?c=_d</a>.')
+		// Code and other links stay as they are
+		expect(renderNote('`https://example.com/\\_a`')).toContain('<code>https://example.com/\\_a</code>')
+		expect(renderNote('[Link](https://example.com/_a) <https://example.com/_b>')).toMatch(/example\.com\/_a".*example\.com\/_b"/)
+	})
+
+	it('keeps underscores in links and file names', () => {
+		expect(noteExcerpt('<https://example.com/my_long_page/_a__b_>')).toBe('https://example.com/my_long_page/_a__b_')
+		expect(noteExcerpt('https://example.com/my_page*1~2 my_new_file.pdf <first_last@example.com>')).toBe('https://example.com/my_page*1~2 my_new_file.pdf first_last@example.com')
+		expect(noteExcerpt('[https://example.com/my_page](https://example.com/my_page)')).toBe('https://example.com/my_page')
+		// Escaped by the editor of Nextcloud Text
+		expect(noteExcerpt('https://example.com/\\_a and \\_b\\_ 2 \\* 3')).toBe('https://example.com/_a and _b_ 2 * 3')
+	})
+
+	it('still removes the marks around words and links', () => {
+		expect(noteExcerpt('_kursiv_, __fett__, ***beides***, (_été_) ~~weg~~ `code`')).toBe('kursiv, fett, beides, (été) weg code')
+		expect(noteExcerpt('**https://example.com/a_b**, _https://example.com/c_')).toBe('https://example.com/a_b, https://example.com/c')
+	})
 })
 
 describe('markdown - toolbar', () => {
