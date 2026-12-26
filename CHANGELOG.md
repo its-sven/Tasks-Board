@@ -15,6 +15,9 @@
 - Read-only tasks no longer show dropdown arrows for the list and the tags in the sidebar
 - Read-only tasks show plain values in the table instead of grey boxes
 - List view: an empty list or view now says "No open tasks" (or "No tasks" when a search or filter hides everything) instead of showing a blank area
+- Links in notes show without angle brackets on the cards of the board
+- Underscores in links and file names stay visible on the cards of the board
+- Links in notes open the right address if another editor put a backslash before an underscore
 
 ## 1.9.0 - 2026-12-25
 
