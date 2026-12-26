@@ -168,7 +168,7 @@ Thank you to everyone who helps to build Tasks Board:
 <table>
   <tr>
     <td align="center"><a href="https://github.com/horizoncambodge"><img src="https://github.com/horizoncambodge.png?size=128" width="64" height="64" alt=""><br><b>@horizoncambodge</b></a></td>
-    <td>Assigning a task to several persons (<a href="https://github.com/its-sven/Tasks-Board/pull/6">#6</a>)<br>French translation (<a href="https://github.com/its-sven/Tasks-Board/pull/2">#2</a>, <a href="https://github.com/its-sven/Tasks-Board/pull/5">#5</a>)</td>
+    <td>Assigning a task to several persons (<a href="https://github.com/its-sven/Tasks-Board/pull/6">#6</a>)<br>French translation (<a href="https://github.com/its-sven/Tasks-Board/pull/2">#2</a>, <a href="https://github.com/its-sven/Tasks-Board/pull/5">#5</a>)<br>Fixes for notes and completed tasks (<a href="https://github.com/its-sven/Tasks-Board/pull/18">#18</a>, <a href="https://github.com/its-sven/Tasks-Board/pull/19">#19</a>, <a href="https://github.com/its-sven/Tasks-Board/pull/20">#20</a>)</td>
   </tr>
 </table>
 

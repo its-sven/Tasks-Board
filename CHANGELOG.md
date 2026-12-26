@@ -1,5 +1,8 @@
 ## Unreleased
 
+### Thanks
+- A big thank you to [@horizoncambodge](https://github.com/horizoncambodge) for making notes and completed tasks work better: links and underscores in notes ([#18](https://github.com/its-sven/Tasks-Board/pull/18)), completed tasks of every list opening from collections ([#19](https://github.com/its-sven/Tasks-Board/pull/19)) and links in notes opening in a new tab ([#20](https://github.com/its-sven/Tasks-Board/pull/20)). Thank you once again!
+
 ### Added
 - Lists shared with a Nextcloud team: members of the team can be assigned and mentioned and get notifications and reminders, like members of a group
 - Task lists shared with a team show up in the resources of the team, with their name, colour and a link that opens the list
