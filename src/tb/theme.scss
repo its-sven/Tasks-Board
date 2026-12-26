@@ -713,6 +713,11 @@ $breakpoint-mobile: 1024px;
 			}
 		}
 
+		// Read-only: no arrow that promises a choice
+		.vs--disabled .vs__open-indicator {
+			display: none;
+		}
+
 		.app-sidebar-header__description {
 			padding: 0 6px;
 
