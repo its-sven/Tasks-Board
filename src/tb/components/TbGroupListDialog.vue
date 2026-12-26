@@ -68,6 +68,7 @@ import { searchGroupsAndTeams, shareNewList, teamsAvailable } from '../groups.js
 import { tbt } from '../l10n.js'
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
+import { emit } from '@nextcloud/event-bus'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
@@ -217,6 +218,10 @@ export default {
 			this.busy = false
 			this.$emit('close')
 			await this.$router.push({ name: 'calendars', params: { calendarId: calendar.id } })
+			// On narrow screens the navigation lies over the new list
+			if (window.matchMedia('(max-width: 1024px)').matches) {
+				emit('toggle-navigation', { open: false })
+			}
 		},
 	},
 }

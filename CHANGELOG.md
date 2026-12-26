@@ -9,6 +9,7 @@
 - New list for a group: you now get a message when Nextcloud did not actually share the list or did not grant write access, instead of a success message
 - The list colours can be picked with the keyboard
 - New list for a group or a team: Escape closes the dialog also while you type in a field
+- Phones: the navigation closes after creating a list for a group or a team, so the new list is visible
 
 ## 1.9.0 - 2026-12-25
 
