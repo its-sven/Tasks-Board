@@ -80,6 +80,9 @@ class TaskListTeamResourceProvider implements ITeamResourceProvider {
 	}
 
 	/**
+	 * The teams a list is shared with. A logged in user only learns this for
+	 * lists they can open themselves.
+	 *
 	 * @return string[] Team ids
 	 */
 	public function getTeamsForResource(string $resourceId): array {
@@ -88,11 +91,18 @@ class TaskListTeamResourceProvider implements ITeamResourceProvider {
 		}
 		$qb = $this->select();
 		$qb->andWhere($qb->expr()->eq('c.id', $qb->createNamedParameter((int)$resourceId)));
+		$userId = $this->userSession->getUser()?->getUID();
 		$teams = [];
 		foreach ($this->rows($qb) as $row) {
 			$principal = (string)$row['shareprincipal'];
 			if (str_starts_with($principal, self::TEAM_PREFIX) && self::isTaskList($row)) {
 				$teams[] = rawurldecode(substr($principal, strlen(self::TEAM_PREFIX)));
+			}
+		}
+		if ($teams !== [] && $userId !== null) {
+			$owner = substr((string)$row['principaluri'], strlen('principals/users/'));
+			if (!$this->assignments->isMember(['id' => (int)$resourceId, 'owner' => $owner], $userId)) {
+				return [];
 			}
 		}
 		return array_values(array_unique($teams));

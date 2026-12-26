@@ -38,6 +38,12 @@ class TaskListTeamResourceProviderTest extends TestCase {
 		$this->assertSame([], $this->provider([$this->row(1, 'work', 'Work', 'VTODO')], 'anna', false)->getSharedWith('t1'));
 	}
 
+	public function testTeamsOfAListOnlyForThoseWithAccess(): void {
+		$rows = [$this->row(1, 'work', 'Work', 'VTODO')];
+		$this->assertSame([], $this->provider($rows, 'anna', false)->getTeamsForResource('1'));
+		$this->assertSame(['t1'], $this->provider($rows, 'anna')->getTeamsForResource('1'));
+	}
+
 	public function testOnlyTaskListsBelongToATeam(): void {
 		$rows = [$this->row(1, 'events', 'Events', 'VEVENT')];
 		$this->assertSame([], $this->provider($rows, 'olaf')->getTeamsForResource('1'));
