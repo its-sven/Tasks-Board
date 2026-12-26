@@ -1955,6 +1955,7 @@ export default {
 			color-mix(in srgb, var(--color-text-maxcontrast) 45%, transparent) 3px 5px);
 	}
 }
+
 .tb-timeline__link-menu {
 	position: absolute;
 	z-index: 10;

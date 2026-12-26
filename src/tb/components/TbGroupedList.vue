@@ -26,9 +26,9 @@ except dragging between groups (switched off, the groups come from the task data
 					:calendar-id="calendar ? calendar.id : null"
 					:collection-id="collectionId || 'uncompleted'" />
 			</div>
-			<p v-if="!groups.length" class="tb-grouped__empty">
-				{{ tbt('No tasks') }}
-			</p>
+			<TbEmptyHint :calendars="calendar ? [calendar] : calendars"
+				:tasks="shownTasks"
+				:collection-id="collectionId" />
 
 			<!-- Completed tasks of a single list, as in the upstream list (loaded by the header button) -->
 			<div v-if="calendar" class="grouped-tasks">
@@ -72,6 +72,7 @@ import DeleteCompletedModal from '../../components/DeleteCompletedModal.vue'
 import HeaderBar from '../../components/HeaderBar.vue'
 import LoadCompletedButton from '../../components/LoadCompletedButton.vue'
 import TaskDragContainer from '../../components/TaskDragContainer.vue'
+import TbEmptyHint from './TbEmptyHint.vue'
 import { isTaskInList } from '../../store/storeHelper.js'
 import { closedTasksOfCollection, parentTask, RECENTLY_CLOSED_DAYS } from '../board.js'
 import { tbt } from '../l10n.js'
@@ -100,6 +101,7 @@ export default {
 		NcButton,
 		TbAvatar,
 		TaskDragContainer,
+		TbEmptyHint,
 	},
 	props: {
 		/** The list, or null in a collection */
@@ -140,6 +142,11 @@ export default {
 		},
 		groups() {
 			return groupTasks(this.tasks, this.grouping)
+		},
+		/** The tasks on the page, for the hint of an empty view */
+		shownTasks() {
+			const closed = this.calendar && this.showHidden ? this.closedRootTasks(this.calendar.tasks) : []
+			return [...this.tasks, ...this.closedOfCollection, ...closed]
 		},
 		closedOfCollection() {
 			if (this.calendar || !this.collectionId || !this.$store.getters.tbShowClosed) {
@@ -201,12 +208,6 @@ export default {
 		color: var(--color-text-maxcontrast);
 		font-weight: normal;
 		font-size: var(--font-size-small, 13px);
-	}
-
-	&__empty {
-		color: var(--color-text-maxcontrast);
-		text-align: center;
-		margin-top: calc(6 * var(--default-grid-baseline));
 	}
 }
 </style>

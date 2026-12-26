@@ -44,7 +44,7 @@ Everything the Tasks app does (lists, subtasks, smart collections, start and due
 **Working together**
 
 * **Live updates:** changes by others, from another window or from a CalDAV client appear without reloading. Lists that are new, shared with you, deleted or no longer shared show up or disappear as well. If the Nextcloud app Client Push (notify_push) is installed, changes in shared lists appear right away, otherwise within 30 seconds.
-* **Lists for a group:** create a list and share it with a group in one step.
+* **Lists for a group or a team:** create a list and share it with a group or a Nextcloud team in one step.
 * **Assign tasks** to one or several persons who have access to the list (owner and everyone it is shared with, also via groups). Collection "Assigned to me", sorting, grouping, board rows and filter by person.
 * **Notifications** when a task is assigned to you, when a task you assigned or share is completed, when someone comments on a task assigned to you or by you, when a follow-up date is reached and when a task is due today. Each kind can be switched off.
 * **Hide lists** you do not use for tasks, for example calendars that can hold tasks but only have appointments (in the menu of a list or with the switches in the settings): they are folded at the bottom of the navigation and left out of the collections, the overview and the dashboard widget.
@@ -168,7 +168,7 @@ Thank you to everyone who helps to build Tasks Board:
 <table>
   <tr>
     <td align="center"><a href="https://github.com/horizoncambodge"><img src="https://github.com/horizoncambodge.png?size=128" width="64" height="64" alt=""><br><b>@horizoncambodge</b></a></td>
-    <td>Assigning a task to several persons (<a href="https://github.com/its-sven/Tasks-Board/pull/6">#6</a>)<br>French translation (<a href="https://github.com/its-sven/Tasks-Board/pull/2">#2</a>, <a href="https://github.com/its-sven/Tasks-Board/pull/5">#5</a>)</td>
+    <td>Assigning a task to several persons (<a href="https://github.com/its-sven/Tasks-Board/pull/6">#6</a>)<br>French translation (<a href="https://github.com/its-sven/Tasks-Board/pull/2">#2</a>, <a href="https://github.com/its-sven/Tasks-Board/pull/5">#5</a>)<br>Fixes for notes and completed tasks (<a href="https://github.com/its-sven/Tasks-Board/pull/18">#18</a>, <a href="https://github.com/its-sven/Tasks-Board/pull/19">#19</a>, <a href="https://github.com/its-sven/Tasks-Board/pull/20">#20</a>)</td>
   </tr>
 </table>
 

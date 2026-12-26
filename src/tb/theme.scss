@@ -92,8 +92,9 @@ $breakpoint-mobile: 1024px;
 	// Chips (tags, priority) – shared by list, board and sidebar
 	// ---------------------------------------------------------------
 	.tb-chip {
-		display: inline-flex;
-		align-items: center;
+		// Not a flex box: a long name has to end with "…"
+		display: inline-block;
+		vertical-align: middle;
 		max-width: 100%;
 		height: 20px;
 		padding: 0 7px;
@@ -201,7 +202,7 @@ $breakpoint-mobile: 1024px;
 				width: 1px !important;
 				height: 1px !important;
 				overflow: hidden !important;
-				clip: rect(0 0 0 0);
+				clip-path: inset(50%);
 				white-space: nowrap;
 			}
 
@@ -710,6 +711,11 @@ $breakpoint-mobile: 1024px;
 			&:focus-within {
 				--vs-border-color: var(--color-border-dark);
 			}
+		}
+
+		// Read-only: no arrow that promises a choice
+		.vs--disabled .vs__open-indicator {
+			display: none;
 		}
 
 		.app-sidebar-header__description {
@@ -1719,6 +1725,14 @@ body[data-tb-list-style='rows'] .app-tasks_board .app-content .task-list .groupe
 	flex-shrink: 0;
 	width: var(--default-clickable-area);
 	height: var(--default-clickable-area);
+}
+
+// @nextcloud/dialogs puts the messages beside an open navigation. On narrow
+// screens the navigation lies over the page, so they ran out of the screen
+@media only screen and (max-width: $breakpoint-mobile) {
+	div[class*='toastContainer_navOpen'] {
+		left: var(--body-container-margin);
+	}
 }
 
 // Keyboard focus on a task row (shortcuts ↑/↓, J/K)

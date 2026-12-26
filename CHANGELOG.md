@@ -1,3 +1,29 @@
+## 1.10.0 - 2026-12-26
+
+### Thanks
+- A big thank you to [@horizoncambodge](https://github.com/horizoncambodge) for making notes and completed tasks work better: links and underscores in notes ([#18](https://github.com/its-sven/Tasks-Board/pull/18)), completed tasks of every list opening from collections ([#19](https://github.com/its-sven/Tasks-Board/pull/19)) and links in notes opening in a new tab ([#20](https://github.com/its-sven/Tasks-Board/pull/20)). Thank you once again!
+
+### Added
+- Lists shared with a Nextcloud team: members of the team can be assigned and mentioned and get notifications and reminders, like members of a group
+- Task lists shared with a team show up in the resources of the team, with their name, colour and a link that opens the list
+- New list for a group or a team: the search in the navigation now finds Nextcloud Teams next to groups, marked with their own icon and name. The list is created, shared and, if you like, made editable in one step. Without the Teams app everything stays as before
+
+### Fixed
+- New list for a group: you now get a message when Nextcloud did not actually share the list or did not grant write access, instead of a success message
+- The list colours can be picked with the keyboard
+- New list for a group or a team: Escape closes the dialog also while you type in a field
+- Phones: the navigation closes after creating a list for a group or a team, so the new list is visible
+- Phones: messages are no longer cut off at the right edge while the navigation is open
+- Long tag names on board cards and in the table end with "…" instead of being cut off
+- Read-only tasks no longer show dropdown arrows for the list and the tags in the sidebar
+- Read-only tasks show plain values in the table instead of grey boxes
+- List view: an empty list or view now says "No open tasks" (or "No tasks" when a search or filter hides everything) instead of showing a blank area
+- Links in notes show without angle brackets on the cards of the board
+- Underscores in links and file names stay visible on the cards of the board
+- Links in notes open the right address if another editor put a backslash before an underscore
+- Completed tasks of every list can be opened from collections, not only those of the default list
+- Links in notes open in a new tab instead of replacing the app
+
 ## 1.9.0 - 2026-12-25
 
 ### Thanks

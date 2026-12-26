@@ -111,7 +111,6 @@ export default {
 <style lang="scss" scoped>
 .property__item {
 	border-bottom: 1px solid var(--color-border);
-	padding: 0;
 	position: relative;
 	margin-bottom: 0;
 	width: 100%;

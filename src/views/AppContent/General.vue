@@ -51,6 +51,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				</template>
 				<LoadCompletedButton v-if="collectionId === 'completed'" :calendars="[calendar]" />
 			</div>
+			<TbEmptyHint :calendars="calendars" :tasks="tbShownTasks" :collection-id="collectionId" />
 		</div>
 		<LoadCompletedButton v-if="collectionId === 'completed'" :calendars="calendars" />
 	</div>
@@ -60,6 +61,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import HeaderBar from '../../components/HeaderBar.vue'
 import LoadCompletedButton from '../../components/LoadCompletedButton.vue'
 import TaskDragContainer from '../../components/TaskDragContainer.vue'
+import TbEmptyHint from '../../tb/components/TbEmptyHint.vue'
 import { isTaskInList, isParentInList } from '../../store/storeHelper.js'
 import { closedTasksOfCollection, RECENTLY_CLOSED_DAYS } from '../../tb/board.js'
 import { tbt } from '../../tb/l10n.js'
@@ -72,6 +74,7 @@ export default {
 		HeaderBar,
 		LoadCompletedButton,
 		TaskDragContainer,
+		TbEmptyHint,
 	},
 	computed: {
 
@@ -100,6 +103,11 @@ export default {
 				}
 			})
 			return filteredCalendars
+		},
+
+		/** Tasks Board: the tasks on the page, for the hint of an empty view */
+		tbShownTasks() {
+			return this.filteredCalendars.flatMap(calendar => [...calendar.filteredTasks, ...calendar.tbClosedTasks])
 		},
 
 		tbRecentDays() {

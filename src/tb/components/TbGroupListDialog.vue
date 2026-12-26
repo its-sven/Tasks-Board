@@ -4,19 +4,19 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
 <!--
-New list for a group in one step. In Nextcloud a list always belongs to a
-person (CalDAV calendars live below principals/users/…); groups can only get
-shares. So the list is created for the current person and shared with the
-group right away.
+New list for a group or team in one step. In Nextcloud a list always belongs to a
+person (CalDAV calendars live below principals/users/…); groups and teams can
+only get shares. So the list is created for the current person and shared right
+away. Without the Teams app only groups are offered.
 -->
 <template>
-	<NcDialog :name="tbt('New list for a group')"
+	<NcDialog :name="texts.title"
 		:open="true"
 		size="normal"
 		:buttons="buttons"
 		class="tb-group-list"
 		@update:open="onOpen">
-		<div class="tb-group-list__form">
+		<div class="tb-group-list__form" @keydown.esc="onEscape">
 			<NcTextField ref="name"
 				v-model="name"
 				class="tb-group-list__name"
@@ -29,18 +29,26 @@ group right away.
 				<Colorpicker :selected-color="color" @color-selected="color = $event" />
 			</div>
 			<div class="tb-group-list__group">
-				<label class="tb-group-list__label" for="tb-group-list-group">{{ tbt('Group') }}</label>
+				<label class="tb-group-list__label" for="tb-group-list-group">{{ texts.field }}</label>
 				<NcSelect v-model="group"
 					input-id="tb-group-list-group"
 					:options="groups"
 					:loading="searching"
 					:filterable="false"
-					:placeholder="tbt('Search for a group…')"
+					:placeholder="texts.search"
 					label="displayName"
 					:append-to-body="false"
 					@search="search">
+					<template v-for="slot in ['option', 'selected-option']" #[slot]="option" :key="slot">
+						<span class="tb-group-list__option">
+							<GoogleCirclesCommunities v-if="option.isTeam" :size="20" />
+							<AccountGroupOutline v-else :size="20" />
+							<span class="tb-group-list__option-name">{{ option.displayName }}</span>{{ ' ' }}
+							<span v-if="teams" class="tb-group-list__option-kind">{{ option.isTeam ? tbt('Team') : tbt('Group') }}</span>
+						</span>
+					</template>
 					<template #no-options>
-						{{ query.length < 1 ? tbt('Type to search for a group.') : tbt('No group found.') }}
+						{{ query.length < 1 ? texts.type : texts.none }}
 					</template>
 				</NcSelect>
 			</div>
@@ -48,7 +56,7 @@ group right away.
 				{{ tbt('Members can edit the tasks') }}
 			</NcCheckboxRadioSwitch>
 			<p class="tb-group-list__hint">
-				{{ tbt('The list belongs to you and is shared with the group. Everyone in the group sees it in their lists, also people who join the group later.') }}
+				{{ texts.hint }}
 			</p>
 		</div>
 	</NcDialog>
@@ -56,21 +64,26 @@ group right away.
 
 <script>
 import Colorpicker from '../../components/AppNavigation/Colorpicker.vue'
-import { searchGroups } from '../groups.js'
+import { searchGroupsAndTeams, shareNewList, teamsAvailable } from '../groups.js'
 import { tbt } from '../l10n.js'
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
+import { emit } from '@nextcloud/event-bus'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 import debounce from 'debounce'
+import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
+import GoogleCirclesCommunities from 'vue-material-design-icons/GoogleCirclesCommunities.vue'
 
 export default {
 	name: 'TbGroupListDialog',
 	components: {
+		AccountGroupOutline,
 		Colorpicker,
+		GoogleCirclesCommunities,
 		NcCheckboxRadioSwitch,
 		NcDialog,
 		NcSelect,
@@ -90,9 +103,30 @@ export default {
 			searching: false,
 			writable: true,
 			busy: false,
+			teams: teamsAvailable(),
 		}
 	},
 	computed: {
+		texts() {
+			if (this.teams) {
+				return {
+					title: tbt('New list for a group or team'),
+					field: tbt('Group or team'),
+					search: tbt('Search for a group or team…'),
+					type: tbt('Type to search for a group or team.'),
+					none: tbt('No group or team found.'),
+					hint: tbt('The list belongs to you and is shared with the group or team. All its members see it in their lists, also people who join later.'),
+				}
+			}
+			return {
+				title: tbt('New list for a group'),
+				field: tbt('Group'),
+				search: tbt('Search for a group…'),
+				type: tbt('Type to search for a group.'),
+				none: tbt('No group found.'),
+				hint: tbt('The list belongs to you and is shared with the group. Everyone in the group sees it in their lists, also people who join the group later.'),
+			}
+		},
 		nameError() {
 			const name = this.name.trim()
 			if (name && this.$store.getters.isCalendarNameUsed(name)) {
@@ -121,6 +155,17 @@ export default {
 	},
 	methods: {
 		tbt,
+		/**
+		 * The dialog of Nextcloud ignores Escape in input fields
+		 *
+		 * @param {KeyboardEvent} event The key press
+		 */
+		onEscape(event) {
+			// An open list of results closes first
+			if (!event.isComposing && !event.target.closest('.vs--open')) {
+				this.$emit('close')
+			}
+		},
 		onOpen(open) {
 			if (!open) {
 				this.$emit('close')
@@ -130,12 +175,15 @@ export default {
 			this.query = query || ''
 			if (this.query.length < 1) {
 				this.groups = []
+				this.searching = false
 				return
 			}
 			this.searching = true
-			try {
-				this.groups = await searchGroups(this.query)
-			} finally {
+			const searched = this.query
+			const results = await searchGroupsAndTeams(searched)
+			// A slower, older search must not replace the newer one
+			if (searched === this.query) {
+				this.groups = results
 				this.searching = false
 			}
 		}, 400),
@@ -158,19 +206,22 @@ export default {
 				return
 			}
 			const group = this.group
-			try {
-				await this.$store.dispatch('shareCalendar', { calendar, user: group.groupId, displayName: group.displayName, uri: group.uri, isGroup: true, isCircle: false })
-				if (this.writable) {
-					await this.$store.dispatch('toggleShareeWritable', { calendar, uri: group.uri, writeable: true })
-				}
-				showSuccess(tbt('List "{list}" created and shared with "{group}".', { list: displayName, group: group.displayName }))
-			} catch (error) {
-				console.error(error)
-				showError(tbt('The list was created, but it could not be shared with "{group}". You can share it in the menu of the list.', { group: group.displayName }))
+			const vars = { list: displayName, group: group.displayName }
+			const result = await shareNewList(this.$store, calendar, group, this.writable)
+			if (result === 'shared') {
+				showSuccess(tbt('List "{list}" created and shared with "{group}".', vars))
+			} else if (result === 'readOnly') {
+				showError(tbt('The list was created and shared with "{group}", but its members cannot edit the tasks yet. You can change this in the menu of the list.', vars))
+			} else {
+				showError(tbt('The list was created, but it could not be shared with "{group}". You can share it in the menu of the list.', vars))
 			}
 			this.busy = false
 			this.$emit('close')
 			await this.$router.push({ name: 'calendars', params: { calendarId: calendar.id } })
+			// On narrow screens the navigation lies over the new list
+			if (window.matchMedia('(max-width: 1024px)').matches) {
+				emit('toggle-navigation', { open: false })
+			}
 		},
 	},
 }
@@ -198,6 +249,30 @@ export default {
 
 	&__group :deep(.v-select) {
 		width: 100%;
+	}
+
+	&__option {
+		display: flex;
+		align-items: center;
+		gap: calc(2 * var(--default-grid-baseline));
+		width: 100%;
+		min-width: 0;
+	}
+
+	&__option-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	&__option-kind {
+		margin-inline-start: auto;
+		color: var(--color-text-maxcontrast);
+	}
+
+	// The highlighted entry has its own text colour
+	:deep(.vs__dropdown-option--highlight) &__option-kind {
+		color: inherit;
 	}
 
 	&__hint {

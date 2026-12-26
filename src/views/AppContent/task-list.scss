@@ -44,7 +44,7 @@ $breakpoint-mobile: 1024px;
 		&__name {
 			font-weight: bold;
 			font-size: 16px;
-			word-wrap: break-word;
+			overflow-wrap: break-word;
 			opacity: .5;
 			white-space: nowrap;
 			text-overflow: ellipsis;
