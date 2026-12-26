@@ -57,7 +57,8 @@ export function getRenderer() {
  * @return {string} HTML
  */
 export function renderNote(text, env = {}) {
-	return DOMPurify.sanitize(getRenderer().render(text || '', { ...env }))
+	// DOMPurify removes "target" by default: without it, links replace the app in the same tab
+	return DOMPurify.sanitize(getRenderer().render(text || '', { ...env }), { ADD_ATTR: ['target'] })
 }
 
 /**

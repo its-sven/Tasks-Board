@@ -1,3 +1,8 @@
+## Unreleased
+
+### Fixed
+- Links in notes open in a new tab instead of replacing the app
+
 ## 1.9.0 - 2026-12-25
 
 ### Thanks
