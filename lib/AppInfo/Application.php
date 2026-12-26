@@ -26,6 +26,7 @@ use OCA\TasksBoard\Dashboard\TasksWidget;
 use OCA\TasksBoard\Listeners\BeforeTemplateRenderedListener;
 use OCA\TasksBoard\Listeners\TaskClosedListener;
 use OCA\TasksBoard\Notification\Notifier;
+use OCA\TasksBoard\Teams\TaskListTeamResourceProvider;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -50,6 +51,9 @@ class Application extends App implements IBootstrap {
 
 		// Tasks Board: notifications for assigned and completed tasks
 		$context->registerNotifierService(Notifier::class);
+
+		// Tasks Board: lists shared with a team show up in the workspace of the team
+		$context->registerTeamResourceProvider(TaskListTeamResourceProvider::class);
 
 		// Tasks Board: remove the reminders of tasks that are closed or deleted, in any app.
 		// Public events since Nextcloud 32, before in the DAV app; a name that does not exist is never dispatched.

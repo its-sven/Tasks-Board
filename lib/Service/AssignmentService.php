@@ -33,6 +33,7 @@ class AssignmentService {
 		private IGroupManager $groupManager,
 		private IConfig $config,
 		private INotificationManager $notificationManager,
+		private TeamService $teams,
 	) {
 	}
 
@@ -83,7 +84,7 @@ class AssignmentService {
 
 	/**
 	 * Users with access to a list: the owner and everyone it is shared with
-	 * (directly or through a group). Disabled users are left out.
+	 * (directly, through a group or through a team). Disabled users are left out.
 	 *
 	 * @param array $calendar As returned by resolveCalendar()
 	 * @return string[] User ids
@@ -99,6 +100,18 @@ class AssignmentService {
 			foreach ($group->getUsers() as $user) {
 				if (!isset($shares['unshared'][$user->getUID()])) {
 					$ids[$user->getUID()] = true;
+				}
+			}
+		}
+		foreach ($shares['teams'] as $teamId) {
+			foreach ($this->teams->getUserIds($teamId) as $uid) {
+				if (isset($ids[$uid]) || isset($shares['unshared'][$uid])) {
+					continue;
+				}
+				// Same check as isMember(): nobody is listed who can not open the list
+				$user = $this->userManager->get($uid);
+				if ($user !== null && array_intersect($shares['teams'], $this->teams->getTeamIds($user)) !== []) {
+					$ids[$uid] = true;
 				}
 			}
 		}
@@ -142,7 +155,7 @@ class AssignmentService {
 				return true;
 			}
 		}
-		return false;
+		return $shares['teams'] !== [] && array_intersect($shares['teams'], $this->teams->getTeamIds($user)) !== [];
 	}
 
 	/**
@@ -164,14 +177,14 @@ class AssignmentService {
 	}
 
 	/**
-	 * Who a list is shared with: users, groups, and users who removed a group share
-	 * for themselves (they keep no access through the group)
+	 * Who a list is shared with: users, groups, teams, and users who removed a group or
+	 * team share for themselves (they keep no access through it)
 	 *
 	 * @param array[] $rows Rows of oc_dav_shares (principaluri, access)
-	 * @return array{users: array<string, bool>, unshared: array<string, bool>, groups: string[]}
+	 * @return array{users: array<string, bool>, unshared: array<string, bool>, groups: string[], teams: string[]}
 	 */
 	public static function parseShares(array $rows): array {
-		$shares = ['users' => [], 'unshared' => [], 'groups' => []];
+		$shares = ['users' => [], 'unshared' => [], 'groups' => [], 'teams' => []];
 		foreach ($rows as $row) {
 			$principal = (string)$row['principaluri'];
 			if (str_starts_with($principal, 'principals/users/')) {
@@ -179,6 +192,8 @@ class AssignmentService {
 				$shares[(int)$row['access'] === self::ACCESS_UNSHARED ? 'unshared' : 'users'][$id] = true;
 			} elseif (str_starts_with($principal, 'principals/groups/')) {
 				$shares['groups'][] = rawurldecode(substr($principal, strlen('principals/groups/')));
+			} elseif (str_starts_with($principal, 'principals/circles/')) {
+				$shares['teams'][] = rawurldecode(substr($principal, strlen('principals/circles/')));
 			}
 		}
 		return $shares;
