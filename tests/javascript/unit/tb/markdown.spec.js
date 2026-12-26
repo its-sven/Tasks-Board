@@ -1,6 +1,7 @@
 import { applyFormat, continueList, countTaskItems, findTaskItems, getRenderer, noteExcerpt, renderNote, toggleTaskItem } from '../../../../src/tb/markdown.js'
 
-import { describe, expect, it } from 'vitest'
+import DOMPurify from 'dompurify'
+import { describe, expect, it, vi } from 'vitest'
 
 const NOTE = [
 	'## Ablauf',
@@ -41,6 +42,17 @@ describe('markdown - checklists', () => {
 		// Raw HTML is shown as text, never rendered
 		expect(renderNote('<img src=x onerror=alert(1)>')).not.toContain('<img')
 		expect(renderNote('[x](javascript:alert(1))')).not.toContain('href="javascript')
+	})
+
+	it('opens links in a new tab, without access to the app', () => {
+		for (const text of ['[Link](https://example.com)', 'https://example.com', '<https://example.com>']) {
+			expect(getRenderer().render(text)).toContain('target="_blank" rel="nofollow noopener noreferrer"')
+		}
+		// DOMPurify does not work in happy-dom, so only check that it is told to keep "target"
+		const sanitize = vi.spyOn(DOMPurify, 'sanitize')
+		renderNote('https://example.com')
+		expect(sanitize).toHaveBeenCalledWith(expect.any(String), { ADD_ATTR: ['target'] })
+		sanitize.mockRestore()
 	})
 })
 
