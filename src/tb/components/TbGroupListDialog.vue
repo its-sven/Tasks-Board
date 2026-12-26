@@ -16,7 +16,7 @@ away. Without the Teams app only groups are offered.
 		:buttons="buttons"
 		class="tb-group-list"
 		@update:open="onOpen">
-		<div class="tb-group-list__form">
+		<div class="tb-group-list__form" @keydown.esc="onEscape">
 			<NcTextField ref="name"
 				v-model="name"
 				class="tb-group-list__name"
@@ -154,6 +154,17 @@ export default {
 	},
 	methods: {
 		tbt,
+		/**
+		 * The dialog of Nextcloud ignores Escape in input fields
+		 *
+		 * @param {KeyboardEvent} event The key press
+		 */
+		onEscape(event) {
+			// An open list of results closes first
+			if (!event.isComposing && !event.target.closest('.vs--open')) {
+				this.$emit('close')
+			}
+		},
 		onOpen(open) {
 			if (!open) {
 				this.$emit('close')

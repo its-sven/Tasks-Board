@@ -43,4 +43,17 @@ describe('TbGroupListDialog', () => {
 		expect(wrapper.find('label').text()).toBe('Group')
 		expect(wrapper.find('.tb-group-list__option-kind').exists()).toBe(false)
 	})
+
+	it('closes with Escape in a field, but leaves an open result list to the select', async () => {
+		window.OC = { appswebroots: {} }
+		const wrapper = dialog()
+		const form = wrapper.find('.tb-group-list__form')
+		const select = document.createElement('div')
+		select.className = 'vs--open'
+		form.element.append(select)
+		select.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+		expect(wrapper.emitted('close')).toBeUndefined()
+		await form.trigger('keydown.esc')
+		expect(wrapper.emitted('close')).toHaveLength(1)
+	})
 })
