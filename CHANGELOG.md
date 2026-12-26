@@ -11,6 +11,7 @@
 - New list for a group or a team: Escape closes the dialog also while you type in a field
 - Phones: the navigation closes after creating a list for a group or a team, so the new list is visible
 - Phones: messages are no longer cut off at the right edge while the navigation is open
+- Long tag names on board cards and in the table end with "…" instead of being cut off
 
 ## 1.9.0 - 2026-12-25
 

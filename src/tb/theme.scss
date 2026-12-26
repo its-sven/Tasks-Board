@@ -92,8 +92,9 @@ $breakpoint-mobile: 1024px;
 	// Chips (tags, priority) – shared by list, board and sidebar
 	// ---------------------------------------------------------------
 	.tb-chip {
-		display: inline-flex;
-		align-items: center;
+		// Not a flex box: a long name has to end with "…"
+		display: inline-block;
+		vertical-align: middle;
 		max-width: 100%;
 		height: 20px;
 		padding: 0 7px;
