@@ -1,3 +1,8 @@
+## Unreleased
+
+### Fixed
+- A new follow-up date stays when the task is edited in Apple Reminders. Before, the app on the phone dropped the mark of the reminder, and the board showed the due date as follow-up or a follow-up without date
+
 ## 1.10.0 - 2026-12-26
 
 ### Thanks

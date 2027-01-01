@@ -152,6 +152,20 @@ describe('waiting - follow-up reminder', () => {
 		expect(hasFollowUpAlarm(task)).toBe(false)
 	})
 
+	it('gives the reminder its own UID, so Apple Reminders keeps the mark', () => {
+		const cal = makeCalendar('fu6')
+		const uid = task => task.alarms.find(isFollowUpAlarm).getFirstPropertyValue('uid')
+		const first = makeTask(cal, { uid: 'u1', alarms: ['TRIGGER:-PT15M'] })
+		const second = makeTask(cal, { uid: 'u2' })
+		writeFollowUpAlarm(first, moment('2026-11-24'), 'Follow-up')
+		writeFollowUpAlarm(second, moment('2026-11-24'), 'Follow-up')
+		expect(uid(first)).toMatch(/^[0-9a-f-]{36}$/)
+		expect(uid(second)).not.toBe(uid(first))
+		// Other reminders and the UID of the task stay as they are
+		expect(first.alarms.find(alarm => !isFollowUpAlarm(alarm)).hasProperty('uid')).toBe(false)
+		expect(first.uid).toBe('u1')
+	})
+
 	it('marks the reminder in the sidebar list', () => {
 		const cal = makeCalendar('fu4')
 		const task = makeTask(cal, { uid: 's', alarms: ['TRIGGER:-PT15M'], followUp: moment('2026-11-10') })

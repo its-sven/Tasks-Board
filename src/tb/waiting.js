@@ -19,6 +19,7 @@
 import moment from '@nextcloud/moment'
 import ICAL from 'ical.js'
 import { ref, toRaw } from 'vue'
+import { randomUUID } from '../utils/crypto.js'
 import { dayBounds } from './day.js'
 
 /** Marks the reminder that holds the follow-up date (lower case: ICAL.js compares names as stored) */
@@ -202,6 +203,9 @@ export function writeFollowUpAlarm(task, date, description) {
 	if (date) {
 		const when = moment(date).startOf('day').hour(FOLLOW_UP_HOUR)
 		const alarm = new ICAL.Component('valarm')
+		// Apple Reminders rebuilds reminders without a UID (RFC 9074) when the task
+		// is edited there and drops FOLLOW_UP_PROPERTY; with a UID it keeps them
+		alarm.addPropertyWithValue('uid', randomUUID())
 		alarm.addPropertyWithValue('action', 'DISPLAY')
 		alarm.addPropertyWithValue('description', description)
 		// Absolute reminders are in UTC (RFC 5545)
